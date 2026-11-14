@@ -1,0 +1,39 @@
+package com.audit.rcgenerator.domain.model
+
+import kotlinx.serialization.Serializable
+import java.math.BigDecimal
+
+@Serializable
+data class LedgerRollForwardRow(
+    val headId: String,
+    val nameEn: String,
+    val nameTa: String,
+    val openingBalance: String = "0.00",
+    val additions: String = "0.00",
+    val deductions: String = "0.00",
+    val closingBalance: String = "0.00",
+    val isDebtor: Boolean // true = Debtor (வரவேண்டியவை), false = Creditor (கொடுபட வேண்டியவை)
+) {
+    fun openingBD(): BigDecimal = MoneyUtils.of(openingBalance)
+    fun additionsBD(): BigDecimal = MoneyUtils.of(additions)
+    fun deductionsBD(): BigDecimal = MoneyUtils.of(deductions)
+    fun closingBD(): BigDecimal = MoneyUtils.of(closingBalance)
+}
+
+@Serializable
+data class ScheduleReport(
+    val titleEn: String,
+    val titleTa: String,
+    val scheduleNumber: String,
+    val rows: List<LedgerRollForwardRow>,
+    val totalOpening: String,
+    val totalAdditions: String,
+    val totalDeductions: String,
+    val totalClosing: String
+) {
+    fun totalOpeningBD(): BigDecimal = MoneyUtils.of(totalOpening)
+    fun totalAdditionsBD(): BigDecimal = MoneyUtils.of(totalAdditions)
+    fun totalDeductionsBD(): BigDecimal = MoneyUtils.of(totalDeductions)
+    fun totalClosingBD(): BigDecimal = MoneyUtils.of(totalClosing)
+}
+

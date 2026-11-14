@@ -1,0 +1,10 @@
+[
+    {
+        "merged": "com.audit.rcgenerator.app-debug-44:/xml_file_paths.xml.flat",
+        "source": "com.audit.rcgenerator.app-main-46:/xml/file_paths.xml"
+    },
+    {
+        "merged": "com.audit.rcgenerator.app-debug-44:/font_noto_sans_tamil.ttf.flat",
+        "source": "com.audit.rcgenerator.app-main-46:/font/noto_sans_tamil.ttf"
+    }
+]
