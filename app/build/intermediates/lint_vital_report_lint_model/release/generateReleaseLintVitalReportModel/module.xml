@@ -1,0 +1,20 @@
+<lint-module
+    format="1"
+    dir="/home/abrar/Downloads/r&amp;cgenerator/app"
+    name=":app"
+    type="APP"
+    maven="RCGenerator:app:unspecified"
+    agpVersion="9.5.0"
+    buildFolder="build"
+    bootClassPath="/home/abrar/Android/Sdk/platforms/android-37.0/android.jar:/home/abrar/Android/Sdk/build-tools/36.0.0/core-lambda-stubs.jar"
+    javaSourceLevel="17"
+    compileTarget="android-37.0"
+    neverShrinking="true"
+    highlightGradualR8Api="false">
+  <lintOptions
+      abortOnError="true"
+      absolutePaths="true"
+      checkReleaseBuilds="true"
+      explainIssues="true"/>
+  <variant name="release"/>
+</lint-module>

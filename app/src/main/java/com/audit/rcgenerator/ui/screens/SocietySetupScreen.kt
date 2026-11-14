@@ -9,7 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.audit.rcgenerator.domain.model.AppLanguage
 import com.audit.rcgenerator.ui.components.SectionHeader
+import com.audit.rcgenerator.ui.components.SectionSaveButton
 import com.audit.rcgenerator.ui.theme.TamilFontFamily
 import com.audit.rcgenerator.ui.viewmodel.AuditViewModel
 
@@ -19,6 +21,8 @@ fun SocietySetupScreen(
     modifier: Modifier = Modifier
 ) {
     val projectData by viewModel.projectData.collectAsState()
+    val appLanguage by viewModel.appLanguage.collectAsState()
+    val isEn = appLanguage == AppLanguage.ENGLISH
     val profile = projectData.profile
 
     var nameTa by remember(profile) { mutableStateOf(profile.societyNameTa) }
@@ -46,7 +50,8 @@ fun SocietySetupScreen(
     ) {
         SectionHeader(
             titleTa = "சங்க விவரங்கள் (Society Setup)",
-            titleEn = "Enter cooperative society profile and audit credentials"
+            titleEn = "Enter cooperative society profile and audit credentials",
+            isEn = isEn
         )
 
         OutlinedTextField(
@@ -131,12 +136,12 @@ fun SocietySetupScreen(
             )
         }
 
-        Divider(modifier = Modifier.padding(vertical = 4.dp))
+        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
         Text(
-            text = "தணிக்கையாளர் விவரங்கள் (Auditor Credentials)",
+            text = if (isEn) "Auditor Credentials" else "தணிக்கையாளர் விவரங்கள் (Auditor Credentials)",
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
-            fontFamily = TamilFontFamily
+            fontFamily = if (isEn) null else TamilFontFamily
         )
 
         OutlinedTextField(
@@ -165,8 +170,13 @@ fun SocietySetupScreen(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
-        Button(
+        SectionSaveButton(
+            title = if (isEn) "✓ Save & Validate Society Profile" else "✓ சங்க விவரங்களை சரிபார்த்து சேமி (Save Profile)",
             onClick = {
+                if (code.isBlank()) {
+                    viewModel.showMessage(if (isEn) "Society code cannot be blank" else "சங்க குறியீடு காலியாக இருக்கக்கூடாது")
+                    return@SectionSaveButton
+                }
                 viewModel.updateProfile(
                     profile.copy(
                         societyNameTa = nameTa,
@@ -184,11 +194,12 @@ fun SocietySetupScreen(
                         auditDate = auditDate
                     )
                 )
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("சேமி (Save Profile)", fontFamily = TamilFontFamily)
-        }
+                viewModel.showMessage(
+                    if (isEn) "✓ Society profile validated & saved successfully"
+                    else "✓ சங்க விவரங்கள் சரிபார்க்கப்பட்டு வெற்றிகரமாக சேமிக்கப்பட்டது"
+                )
+            }
+        )
     }
 }
 

@@ -5,9 +5,12 @@ import android.graphics.*
 import android.graphics.pdf.PdfDocument
 import com.audit.rcgenerator.domain.engine.CalculationEngine
 import com.audit.rcgenerator.domain.engine.ValidationEngine
+import com.audit.rcgenerator.domain.model.AppLanguage
 import com.audit.rcgenerator.domain.model.AuditStatus
+import com.audit.rcgenerator.domain.model.ItemizedScheduleReport
 import com.audit.rcgenerator.domain.model.MoneyUtils
 import com.audit.rcgenerator.domain.model.RCStatementLine
+import com.audit.rcgenerator.domain.model.ScheduleReport
 import java.io.File
 import java.io.FileOutputStream
 
@@ -29,11 +32,13 @@ class PdfReportGenerator(private val context: Context) {
         calcResult: CalculationEngine.CalculationResult,
         validation: ValidationEngine.ValidationSummary,
         observations: List<com.audit.rcgenerator.domain.model.AuditObservation>,
-        language: com.audit.rcgenerator.domain.model.AppLanguage = com.audit.rcgenerator.domain.model.AppLanguage.TAMIL
+        language: AppLanguage = AppLanguage.TAMIL
     ): File {
         val pdfDocument = PdfDocument()
         val pageWidth = 595
         val pageHeight = 842
+        val totalPages = 5
+        val isEn = language == AppLanguage.ENGLISH
 
         // Paint setup
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -43,11 +48,6 @@ class PdfReportGenerator(private val context: Context) {
             color = Color.parseColor("#CCCCCC")
             strokeWidth = 0.8f
             style = Paint.Style.STROKE
-        }
-        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1B5E20") // Deep cooperative green
-            typeface = boldTypeface
-            textSize = 12f
         }
 
         // ================= PAGE 1: R&C STATEMENT =================
@@ -59,70 +59,65 @@ class PdfReportGenerator(private val context: Context) {
             canvas1,
             calcResult.statement.societyProfile.societyNameTa,
             calcResult.statement.societyProfile.societyNameEn,
-            "வரவு செலவு கணக்கு அறிக்கை (Receipts & Charges Audit Statement)",
-            "${calcResult.statement.societyProfile.financialYear} (ஒப்பீட்டு ஆண்டு: ${calcResult.statement.societyProfile.previousFinancialYear})",
+            if (isEn) "Receipts & Charges Audit Statement" else "வரவு செலவு கணக்கு அறிக்கை (Receipts & Charges Audit Statement)",
+            "${calcResult.statement.societyProfile.financialYear} (Comparative: ${calcResult.statement.societyProfile.previousFinancialYear})",
             paint
         )
 
         var y = 85f
         paint.textSize = 8.5f
 
-        // Two Column Headers: Left = Receipts, Right = Payments
         val leftX = 20f
         val leftW = 270f
         val rightX = 305f
         val rightW = 270f
 
-        // Table titles
         paint.typeface = boldTypeface
         paint.color = Color.parseColor("#1B5E20")
-        canvas1.drawText("வரவுகள் (RECEIPTS)", leftX, y, paint)
-        canvas1.drawText("வழங்கல்கள் / செலவுகள் (PAYMENTS)", rightX, y, paint)
+        canvas1.drawText(if (isEn) "RECEIPTS (வரவுகள்)" else "வரவுகள் (RECEIPTS)", leftX, y, paint)
+        canvas1.drawText(if (isEn) "PAYMENTS / CHARGES (வழங்கல்கள்)" else "வழங்கல்கள் / செலவுகள் (PAYMENTS)", rightX, y, paint)
         y += 12f
 
-        // Receipts Table
         val recLines = calcResult.statement.receiptsLines
         val payLines = calcResult.statement.paymentsLines
-
         val rowH = 14f
-        var curYRec = y
-        var curYPay = y
 
-        curYRec = drawRcTable(canvas1, leftX, leftW, curYRec, recLines, paint, linePaint, rowH)
-        curYPay = drawRcTable(canvas1, rightX, rightW, curYPay, payLines, paint, linePaint, rowH)
-
+        val curYRec = drawRcTable(canvas1, leftX, leftW, y, recLines, paint, linePaint, rowH, isEn)
+        val curYPay = drawRcTable(canvas1, rightX, rightW, y, payLines, paint, linePaint, rowH, isEn)
         val bottomY = maxOf(curYRec, curYPay) + 5f
 
-        // Totals Box
         drawSummaryBox(
             canvas1, leftX, leftW, bottomY,
-            "மொத்த வரவு (Total Receipts)", calcResult.statement.totalReceiptsCurrent, calcResult.statement.totalReceiptsPrevious,
-            "தொடக்க இருப்பு (Opening Balance)", calcResult.statement.openingBalanceCurrent, calcResult.statement.openingBalancePrevious,
-            "மொத்தம் (Grand Total Receipts)", calcResult.statement.grandTotalReceiptsCurrent, calcResult.statement.grandTotalReceiptsPrevious,
-            paint, linePaint
+            if (isEn) "Total Receipts" else "மொத்த வரவு (Total Receipts)", calcResult.statement.totalReceiptsCurrent, calcResult.statement.totalReceiptsPrevious,
+            if (isEn) "Opening Balance" else "தொடக்க இருப்பு (Opening Balance)", calcResult.statement.openingBalanceCurrent, calcResult.statement.openingBalancePrevious,
+            if (isEn) "Grand Total Receipts" else "மொத்தம் (Grand Total Receipts)", calcResult.statement.grandTotalReceiptsCurrent, calcResult.statement.grandTotalReceiptsPrevious,
+            paint, linePaint, isEn
         )
 
         drawSummaryBox(
             canvas1, rightX, rightW, bottomY,
-            "மொத்த செலவு (Total Payments)", calcResult.statement.totalPaymentsCurrent, calcResult.statement.totalPaymentsPrevious,
-            "இறுதி இருப்பு (Closing Balance)", calcResult.statement.closingBalanceCurrent, calcResult.statement.closingBalancePrevious,
-            "மொத்தம் (Grand Total Payments)", calcResult.statement.grandTotalPaymentsCurrent, calcResult.statement.grandTotalPaymentsPrevious,
-            paint, linePaint
+            if (isEn) "Total Payments" else "மொத்த செலவு (Total Payments)", calcResult.statement.totalPaymentsCurrent, calcResult.statement.totalPaymentsPrevious,
+            if (isEn) "Closing Balance" else "இறுதி இருப்பு (Closing Balance)", calcResult.statement.closingBalanceCurrent, calcResult.statement.closingBalancePrevious,
+            if (isEn) "Grand Total Payments" else "மொத்தம் (Grand Total Payments)", calcResult.statement.grandTotalPaymentsCurrent, calcResult.statement.grandTotalPaymentsPrevious,
+            paint, linePaint, isEn
         )
 
-        // Balance equilibrium stamp
         val stampY = bottomY + 68f
         paint.typeface = boldTypeface
         paint.textSize = 9f
         if (calcResult.statement.isBalanced) {
             paint.color = Color.parseColor("#2E7D32")
-            canvas1.drawText("✓ சமநிலை சரிபார்க்கப்பட்டது: வரவுகள் + தொடக்க இருப்பு = செலவுகள் + இறுதி இருப்பு (BALANCED: ${calcResult.statement.grandTotalReceiptsCurrent})", leftX, stampY, paint)
+            canvas1.drawText(
+                if (isEn) "✓ BALANCED: Total Receipts + Opening = Total Payments + Closing (₹ ${calcResult.statement.grandTotalReceiptsCurrent})"
+                else "✓ சமநிலை சரிபார்க்கப்பட்டது: வரவுகள் + தொடக்க இருப்பு = செலவுகள் + இறுதி இருப்பு (BALANCED: ₹ ${calcResult.statement.grandTotalReceiptsCurrent})",
+                leftX, stampY, paint
+            )
         } else {
             paint.color = Color.RED
             canvas1.drawText("✗ சமநிலை இல்லை! வித்தியாசம் (UNBALANCED): ₹ ${calcResult.statement.balanceDifference}", leftX, stampY, paint)
         }
 
-        drawPageFooter(canvas1, 1, 4, paint)
+        drawPageFooter(canvas1, 1, totalPages, paint)
         pdfDocument.finishPage(page1)
 
         // ================= PAGE 2: SCHEDULES 5 & 6 (DEBTORS & CREDITORS) =================
@@ -130,52 +125,63 @@ class PdfReportGenerator(private val context: Context) {
         val page2 = pdfDocument.startPage(pageInfo2)
         val canvas2 = page2.canvas
 
-        drawPageHeader(canvas2, calcResult.statement.societyProfile.societyNameTa, calcResult.statement.societyProfile.societyNameEn, "அட்டவணை 5 & 6: நிலுவைகள் அறிக்கை (Sundry Schedules)", calcResult.statement.societyProfile.financialYear, paint)
+        drawPageHeader(canvas2, calcResult.statement.societyProfile.societyNameTa, calcResult.statement.societyProfile.societyNameEn, if (isEn) "Schedules 5 & 6: Debtors & Creditors Roll-Forward" else "அட்டவணை 5 & 6: நிலுவைகள் அறிக்கை (Sundry Schedules)", calcResult.statement.societyProfile.financialYear, paint)
 
         var y2 = 85f
-        // Schedule 5: Debtors
-        y2 = drawScheduleTable(canvas2, 20f, 555f, y2, calcResult.debtorsSchedule, paint, linePaint)
+        y2 = drawScheduleTable(canvas2, 20f, 555f, y2, calcResult.debtorsSchedule, paint, linePaint, isEn)
         y2 += 20f
-        // Schedule 6: Creditors
-        drawScheduleTable(canvas2, 20f, 555f, y2, calcResult.creditorsSchedule, paint, linePaint)
+        drawScheduleTable(canvas2, 20f, 555f, y2, calcResult.creditorsSchedule, paint, linePaint, isEn)
 
-        drawPageFooter(canvas2, 2, 4, paint)
+        drawPageFooter(canvas2, 2, totalPages, paint)
         pdfDocument.finishPage(page2)
 
-        // ================= PAGE 3: UNION, MILK & BANK RECONCILIATION =================
+        // ================= PAGE 3: SCHEDULES 1, 8 & 9 (MISC INCOME, TRADE & E&C) =================
         val pageInfo3 = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 3).create()
         val page3 = pdfDocument.startPage(pageInfo3)
         val canvas3 = page3.canvas
 
-        drawPageHeader(canvas3, calcResult.statement.societyProfile.societyNameTa, calcResult.statement.societyProfile.societyNameEn, "ஒப்புரவு அறிக்கைகள் (Reconciliation Statements)", calcResult.statement.societyProfile.financialYear, paint)
+        drawPageHeader(canvas3, calcResult.statement.societyProfile.societyNameTa, calcResult.statement.societyProfile.societyNameEn, if (isEn) "Supporting Schedules 1, 8 & 9 (Income & Expenditure Details)" else "துணை அட்டவணைகள் 1, 8 & 9 (வருவாய் & செலவுகள் விவரம்)", calcResult.statement.societyProfile.financialYear, paint)
 
         var y3 = 85f
-        // 1. Union Account Roll-Forward
-        y3 = drawUnionStatement(canvas3, 20f, 555f, y3, calcResult.unionAccountStatement, paint, linePaint)
-        y3 += 15f
-        // 2. Milk Quantity & Value Statement
-        y3 = drawMilkStatement(canvas3, 20f, 555f, y3, calcResult.milkReconciliation, paint, linePaint)
-        y3 += 15f
-        // 3. Bank & Cash Tie-out Statement
-        drawBankTieOutStatement(canvas3, 20f, 555f, y3, calcResult.bankReconciliation, calcResult.cashAndBankTieOut, paint, linePaint)
+        y3 = drawItemizedSchedule(canvas3, 20f, 555f, y3, calcResult.miscIncomeSchedule, paint, linePaint, isEn)
+        y3 += 16f
+        y3 = drawItemizedSchedule(canvas3, 20f, 555f, y3, calcResult.tradeExpensesSchedule, paint, linePaint, isEn)
+        y3 += 16f
+        drawItemizedSchedule(canvas3, 20f, 555f, y3, calcResult.ecExpensesSchedule, paint, linePaint, isEn)
 
-        drawPageFooter(canvas3, 3, 4, paint)
+        drawPageFooter(canvas3, 3, totalPages, paint)
         pdfDocument.finishPage(page3)
 
-        // ================= PAGE 4: AUDIT CHECKS & SIGNATURES =================
+        // ================= PAGE 4: UNION, MILK & BANK RECONCILIATION =================
         val pageInfo4 = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 4).create()
         val page4 = pdfDocument.startPage(pageInfo4)
         val canvas4 = page4.canvas
 
-        drawPageHeader(canvas4, calcResult.statement.societyProfile.societyNameTa, calcResult.statement.societyProfile.societyNameEn, "தணிக்கை சோதனைகள் மற்றும் சான்றொப்பம் (Audit Report & Signatures)", calcResult.statement.societyProfile.financialYear, paint)
+        drawPageHeader(canvas4, calcResult.statement.societyProfile.societyNameTa, calcResult.statement.societyProfile.societyNameEn, if (isEn) "Reconciliation Statements" else "ஒப்புரவு அறிக்கைகள் (Reconciliation Statements)", calcResult.statement.societyProfile.financialYear, paint)
 
         var y4 = 85f
-        // Audit Check Results
+        y4 = drawUnionStatement(canvas4, 20f, 555f, y4, calcResult.unionAccountStatement, paint, linePaint, isEn)
+        y4 += 15f
+        y4 = drawMilkStatement(canvas4, 20f, 555f, y4, calcResult.milkReconciliation, paint, linePaint, isEn)
+        y4 += 15f
+        drawBankTieOutStatement(canvas4, 20f, 555f, y4, calcResult.bankReconciliation, calcResult.cashBookSummary, calcResult.cashAndBankTieOut, paint, linePaint, isEn)
+
+        drawPageFooter(canvas4, 4, totalPages, paint)
+        pdfDocument.finishPage(page4)
+
+        // ================= PAGE 5: AUDIT CHECKS & SIGNATURES =================
+        val pageInfo5 = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 5).create()
+        val page5 = pdfDocument.startPage(pageInfo5)
+        val canvas5 = page5.canvas
+
+        drawPageHeader(canvas5, calcResult.statement.societyProfile.societyNameTa, calcResult.statement.societyProfile.societyNameEn, if (isEn) "Audit Verification Checks & Signatures" else "தணிக்கை சோதனைகள் மற்றும் சான்றொப்பம் (Audit Report & Signatures)", calcResult.statement.societyProfile.financialYear, paint)
+
+        var y5 = 85f
         paint.typeface = boldTypeface
         paint.textSize = 10f
         paint.color = Color.parseColor("#1B5E20")
-        canvas4.drawText("தானியங்கி தணிக்கை சோதனைகள் (Automated Audit Verification Checks)", 20f, y4, paint)
-        y4 += 14f
+        canvas5.drawText(if (isEn) "Automated Audit Verification Checks" else "தானியங்கி தணிக்கை சோதனைகள் (Automated Audit Verification Checks)", 20f, y5, paint)
+        y5 += 14f
 
         paint.textSize = 8f
         for (check in validation.results) {
@@ -187,45 +193,45 @@ class PdfReportGenerator(private val context: Context) {
             paint.typeface = boldTypeface
             paint.color = statusColor
             val badge = "[${check.status.name}]"
-            canvas4.drawText(badge, 20f, y4, paint)
+            canvas5.drawText(badge, 20f, y5, paint)
 
             paint.typeface = boldTypeface
             paint.color = Color.BLACK
-            canvas4.drawText("விதி ${check.ruleNumber}: ${check.ruleNameTa} (${check.ruleNameEn})", 65f, y4, paint)
-            y4 += 11f
+            canvas5.drawText("Rule ${check.ruleNumber}: ${if (isEn) check.ruleNameEn else check.ruleNameTa}", 65f, y5, paint)
+            y5 += 11f
 
             paint.typeface = typeface
             paint.color = Color.DKGRAY
-            canvas4.drawText(check.detailsTa, 65f, y4, paint)
-            y4 += 14f
+            canvas5.drawText(if (isEn) check.detailsEn else check.detailsTa, 65f, y5, paint)
+            y5 += 13f
         }
 
         // Observations Section
-        y4 += 10f
+        y5 += 8f
         paint.typeface = boldTypeface
         paint.textSize = 10f
         paint.color = Color.parseColor("#1B5E20")
-        canvas4.drawText("தணிக்கையாளர் குறிப்புகள் (Auditor's Observations)", 20f, y4, paint)
-        y4 += 14f
+        canvas5.drawText(if (isEn) "Auditor's Observations" else "தணிக்கையாளர் குறிப்புகள் (Auditor's Observations)", 20f, y5, paint)
+        y5 += 13f
 
         paint.textSize = 8f
         for (obs in observations) {
             paint.typeface = boldTypeface
             paint.color = Color.BLACK
-            canvas4.drawText("${obs.sNo}. ${obs.observationTa}", 20f, y4, paint)
-            y4 += 11f
+            canvas5.drawText("${obs.sNo}. ${if (isEn) obs.observationEn else obs.observationTa}", 20f, y5, paint)
+            y5 += 11f
             paint.typeface = typeface
             paint.color = Color.DKGRAY
-            canvas4.drawText("   குறிப்பு: ${obs.auditorRemarkTa} (${obs.auditorRemarkEn})", 20f, y4, paint)
-            y4 += 13f
+            canvas5.drawText("   Remark: ${if (isEn) obs.auditorRemarkEn else obs.auditorRemarkTa}", 20f, y5, paint)
+            y5 += 12f
         }
 
         // Signature Blocks
         val sigY = 750f
-        drawSignatureBlocks(canvas4, sigY, calcResult.statement.societyProfile, paint, linePaint)
+        drawSignatureBlocks(canvas5, sigY, calcResult.statement.societyProfile, paint, linePaint, isEn)
 
-        drawPageFooter(canvas4, 4, 4, paint)
-        pdfDocument.finishPage(page4)
+        drawPageFooter(canvas5, 5, totalPages, paint)
+        pdfDocument.finishPage(page5)
 
         // Write to File
         val reportsDir = File(context.filesDir, "reports")
@@ -269,7 +275,6 @@ class PdfReportGenerator(private val context: Context) {
         paint.color = Color.DKGRAY
         canvas.drawText(yearInfo, centerX, 63f, paint)
 
-        // Horizontal divider line
         val dividerPaint = Paint().apply {
             color = Color.parseColor("#1B5E20")
             strokeWidth = 1.2f
@@ -286,11 +291,11 @@ class PdfReportGenerator(private val context: Context) {
         lines: List<RCStatementLine>,
         paint: Paint,
         linePaint: Paint,
-        rowH: Float
+        rowH: Float,
+        isEn: Boolean
     ): Float {
         var curY = startY
 
-        // Table Header Bar
         val bgPaint = Paint().apply {
             color = Color.parseColor("#E8F5E9")
             style = Paint.Style.FILL
@@ -301,37 +306,45 @@ class PdfReportGenerator(private val context: Context) {
         paint.typeface = boldTypeface
         paint.textSize = 7.5f
         paint.color = Color.parseColor("#1B5E20")
-
-        canvas.drawText("வ.எண்", startX + 3f, curY, paint)
-        canvas.drawText("விவரம் (Particulars)", startX + 30f, curY, paint)
-        canvas.drawText("நடப்பு (Curr)", startX + 175f, curY, paint)
-        canvas.drawText("கடந்த (Prev)", startX + 225f, curY, paint)
+        canvas.drawText(if (isEn) "No" else "வ.எ", startX + 2f, curY, paint)
+        canvas.drawText("LF", startX + 20f, curY, paint)
+        canvas.drawText(if (isEn) "Particulars" else "விவரம்", startX + 36f, curY, paint)
+        canvas.drawText("Sch", startX + 160f, curY, paint)
+        paint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(if (isEn) "Current" else "நடப்பு", startX + 218f, curY, paint)
+        canvas.drawText(if (isEn) "Previous" else "கடந்த", startX + width - 2f, curY, paint)
+        paint.textAlign = Paint.Align.LEFT
 
         curY += rowH
 
         for (line in lines) {
             if (line.isHeader) {
-                val headerBg = Paint().apply {
-                    color = Color.parseColor("#F1F8E9")
-                    style = Paint.Style.FILL
-                }
-                canvas.drawRect(startX, curY - 9f, startX + width, curY + 3f, headerBg)
+                val headerBg = Paint().apply { color = Color.parseColor("#F1F8E9"); style = Paint.Style.FILL }
+                canvas.drawRect(startX, curY - 10f, startX + width, curY + 3f, headerBg)
                 paint.typeface = boldTypeface
                 paint.color = Color.parseColor("#2E7D32")
                 paint.textSize = 7.5f
-                canvas.drawText("${line.sNo}. ${line.particularsTa}", startX + 5f, curY, paint)
+                canvas.drawText("${line.sNo}. ${if (isEn) line.particularsEn else line.particularsTa}", startX + 4f, curY, paint)
             } else {
                 paint.typeface = typeface
                 paint.color = Color.BLACK
-                paint.textSize = 7f
+                paint.textSize = 7.5f
+                canvas.drawText(line.sNo, startX + 2f, curY, paint)
+                paint.color = Color.DKGRAY
+                canvas.drawText(line.ledgerFolio, startX + 20f, curY, paint)
+                paint.color = Color.BLACK
+                val particular = if (isEn) line.particularsEn else line.particularsTa
+                canvas.drawText(if (particular.length > 24) particular.take(23) + "…" else particular, startX + 36f, curY, paint)
+                paint.color = Color.GRAY
+                canvas.drawText(line.scheduleNo, startX + 160f, curY, paint)
 
-                canvas.drawText(line.sNo, startX + 3f, curY, paint)
-                val partText = if (line.particularsTa.length > 24) line.particularsTa.take(24) + ".." else line.particularsTa
-                canvas.drawText(partText, startX + 26f, curY, paint)
-
+                paint.color = Color.BLACK
+                paint.typeface = boldTypeface
                 paint.textAlign = Paint.Align.RIGHT
-                canvas.drawText(line.currentYearAmount, startX + 215f, curY, paint)
-                canvas.drawText(line.previousYearAmount, startX + width - 3f, curY, paint)
+                canvas.drawText(line.currentYearAmount, startX + 218f, curY, paint)
+                paint.color = Color.DKGRAY
+                paint.typeface = typeface
+                canvas.drawText(line.previousYearAmount, startX + width - 2f, curY, paint)
                 paint.textAlign = Paint.Align.LEFT
             }
             canvas.drawLine(startX, curY + 3f, startX + width, curY + 3f, linePaint)
@@ -346,11 +359,12 @@ class PdfReportGenerator(private val context: Context) {
         startX: Float,
         width: Float,
         startY: Float,
-        title1: String, val1: String, prev1: String,
-        title2: String, val2: String, prev2: String,
-        title3: String, val3: String, prev3: String,
+        lbl1: String, val1Cur: String, val1Prev: String,
+        lbl2: String, val2Cur: String, val2Prev: String,
+        lbl3: String, val3Cur: String, val3Prev: String,
         paint: Paint,
-        linePaint: Paint
+        linePaint: Paint,
+        isEn: Boolean
     ) {
         val boxH = 55f
         val bgPaint = Paint().apply {
@@ -363,32 +377,34 @@ class PdfReportGenerator(private val context: Context) {
         var y = startY + 14f
         paint.textSize = 7.5f
 
-        // Line 1
-        paint.typeface = typeface
+        // Line 1: Total
+        paint.typeface = boldTypeface
         paint.color = Color.BLACK
-        canvas.drawText(title1, startX + 5f, y, paint)
+        canvas.drawText(lbl1, startX + 6f, y, paint)
         paint.textAlign = Paint.Align.RIGHT
-        canvas.drawText(val1, startX + 215f, y, paint)
-        canvas.drawText(prev1, startX + width - 3f, y, paint)
+        canvas.drawText(val1Cur, startX + 218f, y, paint)
+        paint.color = Color.DKGRAY
+        canvas.drawText(val1Prev, startX + width - 6f, y, paint)
         paint.textAlign = Paint.Align.LEFT
-        y += 14f
 
-        // Line 2
-        canvas.drawText(title2, startX + 5f, y, paint)
+        // Line 2: Balance
+        y += 14f
+        paint.color = Color.BLACK
+        canvas.drawText(lbl2, startX + 6f, y, paint)
         paint.textAlign = Paint.Align.RIGHT
-        canvas.drawText(val2, startX + 215f, y, paint)
-        canvas.drawText(prev2, startX + width - 3f, y, paint)
+        canvas.drawText(val2Cur, startX + 218f, y, paint)
+        paint.color = Color.DKGRAY
+        canvas.drawText(val2Prev, startX + width - 6f, y, paint)
         paint.textAlign = Paint.Align.LEFT
-        y += 15f
 
         // Line 3: Grand Total
-        canvas.drawLine(startX, y - 10f, startX + width, y - 10f, linePaint)
-        paint.typeface = boldTypeface
+        y += 16f
         paint.color = Color.parseColor("#1B5E20")
-        canvas.drawText(title3, startX + 5f, y, paint)
+        canvas.drawText(lbl3, startX + 6f, y, paint)
         paint.textAlign = Paint.Align.RIGHT
-        canvas.drawText(val3, startX + 215f, y, paint)
-        canvas.drawText(prev3, startX + width - 3f, y, paint)
+        canvas.drawText(val3Cur, startX + 218f, y, paint)
+        paint.color = Color.parseColor("#333333")
+        canvas.drawText(val3Prev, startX + width - 6f, y, paint)
         paint.textAlign = Paint.Align.LEFT
     }
 
@@ -397,65 +413,134 @@ class PdfReportGenerator(private val context: Context) {
         startX: Float,
         width: Float,
         startY: Float,
-        schedule: com.audit.rcgenerator.domain.model.ScheduleReport,
+        schedule: ScheduleReport,
         paint: Paint,
-        linePaint: Paint
+        linePaint: Paint,
+        isEn: Boolean
     ): Float {
         var y = startY
-
         paint.typeface = boldTypeface
-        paint.textSize = 10f
+        paint.textSize = 9.5f
         paint.color = Color.parseColor("#1B5E20")
-        canvas.drawText("${schedule.scheduleNumber}: ${schedule.titleTa} (${schedule.titleEn})", startX, y, paint)
-        y += 14f
+        canvas.drawText("${schedule.scheduleNumber}: ${if (isEn) schedule.titleEn else schedule.titleTa}", startX, y, paint)
+        y += 12f
 
-        val bgPaint = Paint().apply {
-            color = Color.parseColor("#E8F5E9")
-            style = Paint.Style.FILL
-        }
-        canvas.drawRect(startX, y - 10f, startX + width, y + 4f, bgPaint)
-        canvas.drawRect(startX, y - 10f, startX + width, y + 4f, linePaint)
+        val headerBg = Paint().apply { color = Color.parseColor("#E8F5E9"); style = Paint.Style.FILL }
+        canvas.drawRect(startX, y - 9f, startX + width, y + 4f, headerBg)
+        canvas.drawRect(startX, y - 9f, startX + width, y + 4f, linePaint)
 
         paint.textSize = 8f
-        canvas.drawText("தலைப்பு (Account Head)", startX + 5f, y, paint)
-        canvas.drawText("தொடக்க இருப்பு (Open)", startX + 200f, y, paint)
-        canvas.drawText("நடப்பு அதிகரிப்பு (Add)", startX + 295f, y, paint)
-        canvas.drawText("வசூல்/வழங்கல் (Ded)", startX + 390f, y, paint)
-        canvas.drawText("இறுதி இருப்பு (Close)", startX + 480f, y, paint)
+        paint.color = Color.parseColor("#1B5E20")
+        canvas.drawText(if (isEn) "Head" else "கணக்கு தலைப்பு", startX + 4f, y, paint)
+        paint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(if (isEn) "Opening" else "தொடக்க இருப்பு", startX + 220f, y, paint)
+        canvas.drawText(if (isEn) "Additions" else "அதிகரிப்பு", startX + 330f, y, paint)
+        canvas.drawText(if (isEn) "Collections" else "வசூல்/குறைவு", startX + 440f, y, paint)
+        canvas.drawText(if (isEn) "Closing" else "இறுதி இருப்பு", startX + width - 4f, y, paint)
+        paint.textAlign = Paint.Align.LEFT
 
-        y += 14f
-        paint.textSize = 7.5f
+        y += 13f
 
         for (row in schedule.rows) {
             paint.typeface = typeface
             paint.color = Color.BLACK
-            canvas.drawText(row.nameTa, startX + 5f, y, paint)
+            paint.textSize = 7.5f
+            val name = if (isEn) row.nameEn else row.nameTa
+            canvas.drawText(if (name.length > 30) name.take(29) + "…" else name, startX + 4f, y, paint)
 
             paint.textAlign = Paint.Align.RIGHT
-            canvas.drawText(row.openingBalance, startX + 275f, y, paint)
-            canvas.drawText(row.additions, startX + 370f, y, paint)
-            canvas.drawText(row.deductions, startX + 460f, y, paint)
-            canvas.drawText(row.closingBalance, startX + width - 5f, y, paint)
+            canvas.drawText(row.openingBalance, startX + 220f, y, paint)
+            canvas.drawText(row.additions, startX + 330f, y, paint)
+            canvas.drawText(row.deductions, startX + 440f, y, paint)
+            paint.typeface = boldTypeface
+            paint.color = Color.parseColor("#1B5E20")
+            canvas.drawText(row.closingBalance, startX + width - 4f, y, paint)
             paint.textAlign = Paint.Align.LEFT
 
             canvas.drawLine(startX, y + 3f, startX + width, y + 3f, linePaint)
             y += 13f
         }
 
-        // Total Row
-        paint.typeface = boldTypeface
-        paint.color = Color.parseColor("#1B5E20")
-        canvas.drawText("மொத்தம் (Total)", startX + 5f, y, paint)
-        paint.textAlign = Paint.Align.RIGHT
-        canvas.drawText(schedule.totalOpening, startX + 275f, y, paint)
-        canvas.drawText(schedule.totalAdditions, startX + 370f, y, paint)
-        canvas.drawText(schedule.totalDeductions, startX + 460f, y, paint)
-        canvas.drawText(schedule.totalClosing, startX + width - 5f, y, paint)
-        paint.textAlign = Paint.Align.LEFT
-        canvas.drawLine(startX, y + 3f, startX + width, y + 3f, linePaint)
-        y += 14f
+        // Schedule Total Row
+        val totalBg = Paint().apply { color = Color.parseColor("#F9FBE7"); style = Paint.Style.FILL }
+        canvas.drawRect(startX, y - 9f, startX + width, y + 4f, totalBg)
+        canvas.drawRect(startX, y - 9f, startX + width, y + 4f, linePaint)
 
-        return y
+        paint.typeface = boldTypeface
+        paint.textSize = 8f
+        paint.color = Color.BLACK
+        canvas.drawText(if (isEn) "Total:" else "மொத்தம்:", startX + 4f, y, paint)
+        paint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(schedule.totalOpening, startX + 220f, y, paint)
+        canvas.drawText(schedule.totalAdditions, startX + 330f, y, paint)
+        canvas.drawText(schedule.totalDeductions, startX + 440f, y, paint)
+        paint.color = Color.parseColor("#1B5E20")
+        canvas.drawText(schedule.totalClosing, startX + width - 4f, y, paint)
+        paint.textAlign = Paint.Align.LEFT
+
+        return y + 10f
+    }
+
+    private fun drawItemizedSchedule(
+        canvas: Canvas,
+        startX: Float,
+        width: Float,
+        startY: Float,
+        schedule: ItemizedScheduleReport,
+        paint: Paint,
+        linePaint: Paint,
+        isEn: Boolean
+    ): Float {
+        var y = startY
+        paint.typeface = boldTypeface
+        paint.textSize = 9.5f
+        paint.color = Color.parseColor("#1B5E20")
+        canvas.drawText("${schedule.scheduleNumber}: ${if (isEn) schedule.titleEn else schedule.titleTa}", startX, y, paint)
+        y += 12f
+
+        val headerBg = Paint().apply { color = Color.parseColor("#E8F5E9"); style = Paint.Style.FILL }
+        canvas.drawRect(startX, y - 9f, startX + width, y + 4f, headerBg)
+        canvas.drawRect(startX, y - 9f, startX + width, y + 4f, linePaint)
+
+        paint.textSize = 8f
+        paint.color = Color.parseColor("#1B5E20")
+        canvas.drawText(if (isEn) "S.No" else "வ.எண்", startX + 4f, y, paint)
+        canvas.drawText(if (isEn) "Particulars (Account Head)" else "விவரம் (கணக்கு தலைப்பு)", startX + 40f, y, paint)
+        paint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(if (isEn) "Amount (₹)" else "தொகை (₹)", startX + width - 6f, y, paint)
+        paint.textAlign = Paint.Align.LEFT
+        y += 13f
+
+        for (row in schedule.rows) {
+            paint.typeface = typeface
+            paint.color = Color.BLACK
+            paint.textSize = 7.5f
+            canvas.drawText(row.sNo, startX + 4f, y, paint)
+            val name = if (isEn) row.nameEn else row.nameTa
+            canvas.drawText(if (name.length > 55) name.take(54) + "…" else name, startX + 40f, y, paint)
+            paint.typeface = boldTypeface
+            paint.textAlign = Paint.Align.RIGHT
+            canvas.drawText(row.amount, startX + width - 6f, y, paint)
+            paint.textAlign = Paint.Align.LEFT
+
+            canvas.drawLine(startX, y + 3f, startX + width, y + 3f, linePaint)
+            y += 13f
+        }
+
+        // Total
+        val totalBg = Paint().apply { color = Color.parseColor("#F9FBE7"); style = Paint.Style.FILL }
+        canvas.drawRect(startX, y - 9f, startX + width, y + 4f, totalBg)
+        canvas.drawRect(startX, y - 9f, startX + width, y + 4f, linePaint)
+        paint.typeface = boldTypeface
+        paint.textSize = 8f
+        paint.color = Color.BLACK
+        canvas.drawText(if (isEn) "Total Schedule Amount:" else "மொத்த அட்டவணைத் தொகை:", startX + 40f, y, paint)
+        paint.color = Color.parseColor("#1B5E20")
+        paint.textAlign = Paint.Align.RIGHT
+        canvas.drawText("₹ ${schedule.totalAmount}", startX + width - 6f, y, paint)
+        paint.textAlign = Paint.Align.LEFT
+
+        return y + 8f
     }
 
     private fun drawUnionStatement(
@@ -465,16 +550,17 @@ class PdfReportGenerator(private val context: Context) {
         startY: Float,
         union: CalculationEngine.UnionAccountSummary,
         paint: Paint,
-        linePaint: Paint
+        linePaint: Paint,
+        isEn: Boolean
     ): Float {
         var y = startY
         paint.typeface = boldTypeface
         paint.textSize = 10f
         paint.color = Color.parseColor("#1B5E20")
-        canvas.drawText("1. ஒன்றியக் கணக்கு மற்றும் பிடித்தங்கள் அறிக்கை (Union Account & Deductions)", startX, y, paint)
+        canvas.drawText(if (isEn) "1. Union Account & Bank Realization" else "1. ஒன்றியக் கணக்கு மற்றும் பிடித்தங்கள் அறிக்கை (Union Account)", startX, y, paint)
         y += 14f
 
-        val boxH = 95f
+        val boxH = 92f
         val bgPaint = Paint().apply {
             color = Color.parseColor("#FAFAFA")
             style = Paint.Style.FILL
@@ -483,23 +569,23 @@ class PdfReportGenerator(private val context: Context) {
         canvas.drawRect(startX, y, startX + width, y + boxH, linePaint)
 
         y += 14f
-        paint.textSize = 8f
+        paint.textSize = 7.5f
         paint.typeface = typeface
         paint.color = Color.BLACK
 
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "தொடக்க ஒன்றிய நிலுவை (Opening Union Receivable):", "₹ ${MoneyUtils.format(union.openingReceivable)}", paint)
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Section B: Prev_Gross - Deductions = Prev_Net:", "₹ ${MoneyUtils.format(union.prevGross)} - ₹ ${MoneyUtils.format(union.prevDeductionsTotal)} = ₹ ${MoneyUtils.format(union.prevNet)}", paint)
         y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "நடப்பு ஆண்டு மொத்த விற்பனை (Gross Union Sales):", "₹ ${MoneyUtils.format(union.grossSales)}", paint)
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Section C: Curr_Gross - Deductions = Curr_Net:", "₹ ${MoneyUtils.format(union.currGross)} - ₹ ${MoneyUtils.format(union.currDeductionsTotal)} = ₹ ${MoneyUtils.format(union.currNet)}", paint)
         y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "கழிக்க: மொத்த பிடித்தங்கள் (Less: Total Bill Deductions):", "(-) ₹ ${MoneyUtils.format(union.deductionsTotal)}", paint)
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Section D: Closing_Gross_Due - Deductions = Closing_Net:", "₹ ${MoneyUtils.format(union.closingGrossDue)} - ₹ ${MoneyUtils.format(union.closingDeductionsTotal)} = ₹ ${MoneyUtils.format(union.closingNetReceivable)}", paint)
         y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "நிகர ஒன்றிய பில் தொகை (Net Union Bill):", "₹ ${MoneyUtils.format(union.netBill)}", paint)
-        y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "கழிக்க: வங்கியில் பெறப்பட்ட தொகை (Less: Realized via Bank):", "(-) ₹ ${MoneyUtils.format(union.paymentsReceived)}", paint)
-        y += 14f
         paint.typeface = boldTypeface
         paint.color = Color.parseColor("#1B5E20")
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "இறுதி ஒன்றிய நிலுவை (Closing Union Receivable):", "₹ ${MoneyUtils.format(union.closingReceivable)}", paint)
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Expected_Bank_Receipt = Prev_Net + Curr_Net - Closing_Net:", "₹ ${MoneyUtils.format(union.expectedBankReceipt)}", paint)
+        y += 13f
+        paint.typeface = typeface
+        paint.color = Color.BLACK
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Actual Bank Received / Variance:", "Actual: ₹ ${MoneyUtils.format(union.actualBankReceived)} | Variance: ₹ ${MoneyUtils.format(union.variance)}", paint)
 
         return y + 10f
     }
@@ -511,16 +597,17 @@ class PdfReportGenerator(private val context: Context) {
         startY: Float,
         milk: CalculationEngine.MilkReconciliationSummary,
         paint: Paint,
-        linePaint: Paint
+        linePaint: Paint,
+        isEn: Boolean
     ): Float {
         var y = startY
         paint.typeface = boldTypeface
         paint.textSize = 10f
         paint.color = Color.parseColor("#1B5E20")
-        canvas.drawText("2. பால் அளவு மற்றும் மதிப்பு ஒப்புரவு அறிக்கை (Milk Quantity & Value Reconciliation)", startX, y, paint)
+        canvas.drawText(if (isEn) "2. Milk Quantity & Value Statement" else "2. பால் அளவு மற்றும் மதிப்பு ஒப்புரவு அறிக்கை (Milk Reconciliation)", startX, y, paint)
         y += 14f
 
-        val boxH = 95f
+        val boxH = 80f
         val bgPaint = Paint().apply {
             color = Color.parseColor("#FAFAFA")
             style = Paint.Style.FILL
@@ -529,24 +616,20 @@ class PdfReportGenerator(private val context: Context) {
         canvas.drawRect(startX, y, startX + width, y + boxH, linePaint)
 
         y += 14f
-        paint.textSize = 8f
+        paint.textSize = 7.5f
         paint.typeface = typeface
         paint.color = Color.BLACK
 
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "பால் கொள்முதல் (Milk Purchase):", "${MoneyUtils.formatLitres(milk.purchaseLitres)} L  |  ₹ ${MoneyUtils.format(milk.purchaseAmount)} (சராசரி: ₹ ${milk.averagePurchaseRate}/L)", paint)
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Milk Purchase:", "${MoneyUtils.formatLitres(milk.purchaseLitres)} L  |  ₹ ${MoneyUtils.format(milk.purchaseAmount)} (Avg: ₹ ${milk.averagePurchaseRate}/L)", paint)
         y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "ஒன்றிய விற்பனை (Union Sale):", "${MoneyUtils.formatLitres(milk.unionSaleLitres)} L  |  ₹ ${MoneyUtils.format(milk.unionSaleGrossAmount)}", paint)
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Union Sale + Local Sale + Free Milk:", "${MoneyUtils.formatLitres(milk.unionSaleLitres)} L + ${MoneyUtils.formatLitres(milk.localSaleLitres)} L + ${MoneyUtils.formatLitres(milk.freeMilkLitres)} L", paint)
         y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "உள்ளூர் விற்பனை (Local Sale):", "${MoneyUtils.formatLitres(milk.localSaleLitres)} L  |  ₹ ${MoneyUtils.format(milk.localSaleAmount)}", paint)
-        y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "பணியாளர் இலவச பால் (Free Milk):", "${MoneyUtils.formatLitres(milk.freeMilkLitres)} L  |  ₹ ${MoneyUtils.format(milk.freeMilkAmount)}", paint)
-        y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "மொத்த வழங்கல் (Total Disposal):", "${MoneyUtils.formatLitres(milk.totalDisposalLitres)} L", paint)
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Total Disposal Litres:", "${MoneyUtils.formatLitres(milk.totalDisposalLitres)} L", paint)
         y += 14f
         paint.typeface = boldTypeface
         paint.color = if (milk.isShortage) Color.parseColor("#C62828") else Color.parseColor("#2E7D32")
-        val statusText = if (milk.isShortage) "பால் பற்றாக்குறை (Shortage)" else "பால் உபரி (Excess)"
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "$statusText:", "${MoneyUtils.formatLitres(milk.shortageLitres.abs())} L  |  மதிப்பு: ₹ ${MoneyUtils.format(milk.shortageAmount)} (விகிதம்: ₹ ${milk.shortageRate}/L)", paint)
+        val statusText = if (milk.isShortage) "Milk Shortage Recoverable" else "Milk Excess"
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "$statusText:", "${MoneyUtils.formatLitres(milk.shortageLitres.abs())} L  |  Valuation: ₹ ${MoneyUtils.format(milk.shortageAmount)}", paint)
 
         return y + 10f
     }
@@ -557,18 +640,20 @@ class PdfReportGenerator(private val context: Context) {
         width: Float,
         startY: Float,
         bank: CalculationEngine.BankReconciliationSummary,
+        cash: CalculationEngine.CashBookSummary,
         tieOut: CalculationEngine.CashBankTieOutSummary,
         paint: Paint,
-        linePaint: Paint
+        linePaint: Paint,
+        isEn: Boolean
     ) {
         var y = startY
         paint.typeface = boldTypeface
         paint.textSize = 10f
         paint.color = Color.parseColor("#1B5E20")
-        canvas.drawText("3. வங்கி மற்றும் ரொக்க இருப்பு ஒப்புரவு (Bank Reconciliation & Cash Tie-out)", startX, y, paint)
+        canvas.drawText(if (isEn) "3. Bank Reconciliation & Cash Tie-out" else "3. வங்கி மற்றும் ரொக்க இருப்பு ஒப்புரவு (Bank Reconciliation & Cash Tie-out)", startX, y, paint)
         y += 14f
 
-        val boxH = 95f
+        val boxH = 92f
         val bgPaint = Paint().apply {
             color = Color.parseColor("#FAFAFA")
             style = Paint.Style.FILL
@@ -577,26 +662,24 @@ class PdfReportGenerator(private val context: Context) {
         canvas.drawRect(startX, y, startX + width, y + boxH, linePaint)
 
         y += 14f
-        paint.textSize = 8f
+        paint.textSize = 7.5f
         paint.typeface = typeface
         paint.color = Color.BLACK
 
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "வங்கி பாஸ்புக் தொடக்க இருப்பு (Bank Opening):", "₹ ${MoneyUtils.format(bank.openingPassBook)}", paint)
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Bank Account: o/b + Credits - Debits = Calculated C/B:", "₹ ${MoneyUtils.format(bank.openingPassBook)} + ₹ ${MoneyUtils.format(bank.totalBankCredits)} - ₹ ${MoneyUtils.format(bank.totalBankDebits)} = ₹ ${MoneyUtils.format(bank.calculatedClosing)}", paint)
         y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "வங்கி வரவுகள் / வரவு செலவுகள் (Credits / Debits):", "வரவு: ₹ ${MoneyUtils.format(bank.totalBankCredits)}  |  பற்று: ₹ ${MoneyUtils.format(bank.totalBankDebits)}", paint)
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Bank Pass Book Closing Balance / Diff:", "Pass Book: ₹ ${MoneyUtils.format(bank.passBookClosing)}  |  Diff: ₹ ${MoneyUtils.format(bank.difference)}", paint)
         y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "வங்கி பாஸ்புக் இறுதி இருப்பு (Bank Closing Passbook):", "₹ ${MoneyUtils.format(bank.passBookClosing)}", paint)
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Cash Book: o/b + Inflows - Outflows = Cash C/B:", "₹ ${MoneyUtils.format(cash.openingCash)} + ₹ ${MoneyUtils.format(cash.cashInflows)} - ₹ ${MoneyUtils.format(cash.cashOutflows)} = ₹ ${MoneyUtils.format(cash.calculatedClosing)}", paint)
         y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "ஆண்டு இறுதி கைரொக்கம் (Cash in Hand Closing):", "₹ ${MoneyUtils.format(tieOut.cashInHandClosing)}", paint)
-        y += 13f
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "மொத்த இயற்பியல் இறுதி இருப்பு (Total Physical Cash + Bank):", "₹ ${MoneyUtils.format(tieOut.physicalTotalClosing)}", paint)
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, "Physical Total (Bank Pass Book + Cash in Hand):", "₹ ${MoneyUtils.format(tieOut.physicalTotalClosing)}", paint)
         y += 14f
 
         paint.typeface = boldTypeface
         val isZeroDiff = tieOut.unreconciledDifference.compareTo(java.math.BigDecimal.ZERO) == 0
         paint.color = if (isZeroDiff) Color.parseColor("#2E7D32") else Color.RED
-        val diffLabel = if (isZeroDiff) "✓ ரொக்க/வங்கி ஒப்புரவு சமரச வித்தியாசம்: ₹ 0.00 (TIED OUT)" else "✗ சமரச வித்தியாசம் (Unreconciled Difference): ₹ ${MoneyUtils.format(tieOut.unreconciledDifference)}"
-        drawTwoColRow(canvas, startX + 10f, width - 20f, y, diffLabel, "R&C இறுதி இருப்பு: ₹ ${MoneyUtils.format(tieOut.rcClosingBalance)}", paint)
+        val diffLabel = if (isZeroDiff) "✓ Unreconciled Tie-out Difference: ₹ 0.00 (PERFECT TIE-OUT)" else "✗ Unreconciled Difference: ₹ ${MoneyUtils.format(tieOut.unreconciledDifference)}"
+        drawTwoColRow(canvas, startX + 10f, width - 20f, y, diffLabel, "R&C C/B: ₹ ${MoneyUtils.format(tieOut.rcClosingBalance)}", paint)
     }
 
     private fun drawTwoColRow(canvas: Canvas, x: Float, width: Float, y: Float, label: String, value: String, paint: Paint) {
@@ -606,7 +689,7 @@ class PdfReportGenerator(private val context: Context) {
         paint.textAlign = Paint.Align.LEFT
     }
 
-    private fun drawSignatureBlocks(canvas: Canvas, y: Float, profile: com.audit.rcgenerator.domain.model.SocietyProfile, paint: Paint, linePaint: Paint) {
+    private fun drawSignatureBlocks(canvas: Canvas, y: Float, profile: com.audit.rcgenerator.domain.model.SocietyProfile, paint: Paint, linePaint: Paint, isEn: Boolean) {
         paint.typeface = boldTypeface
         paint.textSize = 8.5f
         paint.color = Color.parseColor("#333333")
@@ -615,22 +698,21 @@ class PdfReportGenerator(private val context: Context) {
         val col2 = 230f
         val col3 = 410f
 
-        // Signature lines
         canvas.drawLine(col1, y, col1 + 130f, y, linePaint)
         canvas.drawLine(col2, y, col2 + 130f, y, linePaint)
         canvas.drawLine(col3, y, col3 + 130f, y, linePaint)
 
         val textY = y + 14f
-        canvas.drawText("செயலாளர் (Secretary)", col1, textY, paint)
+        canvas.drawText(if (isEn) "Secretary" else "செயலாளர் (Secretary)", col1, textY, paint)
         canvas.drawText(profile.societyCode, col1, textY + 11f, paint)
 
-        canvas.drawText("தணிக்கையாளர் (Auditor)", col2, textY, paint)
+        canvas.drawText(if (isEn) "Auditor" else "தணிக்கையாளர் (Auditor)", col2, textY, paint)
         canvas.drawText(profile.auditorName, col2, textY + 11f, paint)
-        canvas.drawText(profile.auditorDesignationTa, col2, textY + 22f, paint)
+        canvas.drawText(if (isEn) profile.auditorDesignationEn else profile.auditorDesignationTa, col2, textY + 22f, paint)
 
-        canvas.drawText("துணை இயக்குநர் / தணிக்கை அலுவலகம்", col3, textY, paint)
-        canvas.drawText("கூட்டுறவு தணிக்கைத் துறை", col3, textY + 11f, paint)
-        canvas.drawText("நாள்: ${profile.auditDate}", col3, textY + 22f, paint)
+        canvas.drawText(if (isEn) "Directorate of Audit" else "துணை இயக்குநர் / தணிக்கை அலுவலகம்", col3, textY, paint)
+        canvas.drawText(if (isEn) "Department of Cooperative Audit" else "கூட்டுறவு தணிக்கைத் துறை", col3, textY + 11f, paint)
+        canvas.drawText("Date: ${profile.auditDate}", col3, textY + 22f, paint)
     }
 
     private fun drawPageFooter(canvas: Canvas, page: Int, totalPages: Int, paint: Paint) {
@@ -641,8 +723,7 @@ class PdfReportGenerator(private val context: Context) {
         canvas.drawLine(20f, footerY - 8f, 575f, footerY - 8f, Paint().apply { color = Color.LTGRAY; strokeWidth = 0.5f })
         canvas.drawText("R&C Generator – Primary Milk Cooperative Society Audit System", 20f, footerY, paint)
         paint.textAlign = Paint.Align.RIGHT
-        canvas.drawText("பக்கம் $page / $totalPages", 575f, footerY, paint)
+        canvas.drawText("Page $page of $totalPages", 575f, footerY, paint)
         paint.textAlign = Paint.Align.LEFT
     }
 }
-

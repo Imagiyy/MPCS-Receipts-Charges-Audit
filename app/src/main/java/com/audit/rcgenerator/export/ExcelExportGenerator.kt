@@ -3,6 +3,7 @@ package com.audit.rcgenerator.export
 import android.content.Context
 import com.audit.rcgenerator.domain.engine.CalculationEngine
 import com.audit.rcgenerator.domain.engine.ValidationEngine
+import com.audit.rcgenerator.domain.model.AppLanguage
 import com.audit.rcgenerator.domain.model.AuditObservation
 import com.audit.rcgenerator.domain.model.MoneyUtils
 import java.io.File
@@ -15,7 +16,7 @@ class ExcelExportGenerator(private val context: Context) {
         calcResult: CalculationEngine.CalculationResult,
         validation: ValidationEngine.ValidationSummary,
         observations: List<AuditObservation>,
-        language: com.audit.rcgenerator.domain.model.AppLanguage = com.audit.rcgenerator.domain.model.AppLanguage.TAMIL
+        language: AppLanguage = AppLanguage.TAMIL
     ): File {
         val stmt = calcResult.statement
         val profile = stmt.societyProfile
@@ -100,8 +101,8 @@ class ExcelExportGenerator(private val context: Context) {
     <Cell><Data ss:Type="String">${escapeXml(l.particularsTa)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(l.particularsEn)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(l.scheduleNo)}</Data></Cell>
-    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${l.currentYearBD()}</Data></Cell>
-    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${l.previousYearBD()}</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="${if (l.isHeader) "String" else "Number"}">${if (l.isHeader) "" else l.currentYearBD()}</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="${if (l.isHeader) "String" else "Number"}">${if (l.isHeader) "" else l.previousYearBD()}</Data></Cell>
    </Row>
 """)
         }
@@ -122,7 +123,7 @@ class ExcelExportGenerator(private val context: Context) {
    </Row>
    <Row><Cell><Data ss:Type="String"></Data></Cell></Row>
    <Row>
-    <Cell ss:MergeAcross="6" ss:StyleID="SubHeaderStyle"><Data ss:Type="String">செலவுகள் / வழங்கல்கள் (PAYMENTS)</Data></Cell>
+    <Cell ss:MergeAcross="6" ss:StyleID="SubHeaderStyle"><Data ss:Type="String">வழங்கல்கள் / செலவுகள் (PAYMENTS)</Data></Cell>
    </Row>
    <Row ss:StyleID="BoldStyle">
     <Cell><Data ss:Type="String">S.No</Data></Cell>
@@ -141,8 +142,8 @@ class ExcelExportGenerator(private val context: Context) {
     <Cell><Data ss:Type="String">${escapeXml(l.particularsTa)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(l.particularsEn)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(l.scheduleNo)}</Data></Cell>
-    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${l.currentYearBD()}</Data></Cell>
-    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${l.previousYearBD()}</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="${if (l.isHeader) "String" else "Number"}">${if (l.isHeader) "" else l.currentYearBD()}</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="${if (l.isHeader) "String" else "Number"}">${if (l.isHeader) "" else l.previousYearBD()}</Data></Cell>
    </Row>
 """)
         }
@@ -239,7 +240,89 @@ class ExcelExportGenerator(private val context: Context) {
  </Worksheet>
 """)
 
-        // --- WORKSHEET 3: AUDIT CHECKS ---
+        // --- WORKSHEET 3: ADDITIONAL SCHEDULES (1, 8, 9) ---
+        sb.append(""" <Worksheet ss:Name="Income &amp; Exp Schedules">
+  <Table ss:DefaultColumnWidth="120">
+   <Column ss:Width="60"/>
+   <Column ss:Width="220"/>
+   <Column ss:Width="220"/>
+   <Column ss:Width="120"/>
+   <Row>
+    <Cell ss:MergeAcross="3" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 1: Miscellaneous Income (இதர வரவுகள்)</Data></Cell>
+   </Row>
+   <Row ss:StyleID="BoldStyle">
+    <Cell><Data ss:Type="String">S.No</Data></Cell>
+    <Cell><Data ss:Type="String">Particulars (Tamil)</Data></Cell>
+    <Cell><Data ss:Type="String">Particulars (English)</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Amount (₹)</Data></Cell>
+   </Row>
+""")
+        for (r in calcResult.miscIncomeSchedule.rows) {
+            sb.append("""   <Row>
+    <Cell><Data ss:Type="String">${escapeXml(r.sNo)}</Data></Cell>
+    <Cell><Data ss:Type="String">${escapeXml(r.nameTa)}</Data></Cell>
+    <Cell><Data ss:Type="String">${escapeXml(r.nameEn)}</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.amountBD()}</Data></Cell>
+   </Row>
+""")
+        }
+        sb.append("""   <Row ss:StyleID="BoldStyle">
+    <Cell ss:MergeAcross="2"><Data ss:Type="String">Total Miscellaneous Income</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${calcResult.miscIncomeSchedule.totalAmountBD()}</Data></Cell>
+   </Row>
+   <Row><Cell><Data ss:Type="String"></Data></Cell></Row>
+   <Row>
+    <Cell ss:MergeAcross="3" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 8: Trade Expenses (வியாபாரச் செலவுகள்)</Data></Cell>
+   </Row>
+   <Row ss:StyleID="BoldStyle">
+    <Cell><Data ss:Type="String">S.No</Data></Cell>
+    <Cell><Data ss:Type="String">Particulars (Tamil)</Data></Cell>
+    <Cell><Data ss:Type="String">Particulars (English)</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Amount (₹)</Data></Cell>
+   </Row>
+""")
+        for (r in calcResult.tradeExpensesSchedule.rows) {
+            sb.append("""   <Row>
+    <Cell><Data ss:Type="String">${escapeXml(r.sNo)}</Data></Cell>
+    <Cell><Data ss:Type="String">${escapeXml(r.nameTa)}</Data></Cell>
+    <Cell><Data ss:Type="String">${escapeXml(r.nameEn)}</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.amountBD()}</Data></Cell>
+   </Row>
+""")
+        }
+        sb.append("""   <Row ss:StyleID="BoldStyle">
+    <Cell ss:MergeAcross="2"><Data ss:Type="String">Total Trade Expenses</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${calcResult.tradeExpensesSchedule.totalAmountBD()}</Data></Cell>
+   </Row>
+   <Row><Cell><Data ss:Type="String"></Data></Cell></Row>
+   <Row>
+    <Cell ss:MergeAcross="3" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 9: Establishment &amp; Contingencies (நிர்வாகச் செலவுகள்)</Data></Cell>
+   </Row>
+   <Row ss:StyleID="BoldStyle">
+    <Cell><Data ss:Type="String">S.No</Data></Cell>
+    <Cell><Data ss:Type="String">Particulars (Tamil)</Data></Cell>
+    <Cell><Data ss:Type="String">Particulars (English)</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Amount (₹)</Data></Cell>
+   </Row>
+""")
+        for (r in calcResult.ecExpensesSchedule.rows) {
+            sb.append("""   <Row>
+    <Cell><Data ss:Type="String">${escapeXml(r.sNo)}</Data></Cell>
+    <Cell><Data ss:Type="String">${escapeXml(r.nameTa)}</Data></Cell>
+    <Cell><Data ss:Type="String">${escapeXml(r.nameEn)}</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.amountBD()}</Data></Cell>
+   </Row>
+""")
+        }
+        sb.append("""   <Row ss:StyleID="BoldStyle">
+    <Cell ss:MergeAcross="2"><Data ss:Type="String">Total E&amp;C Expenses</Data></Cell>
+    <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${calcResult.ecExpensesSchedule.totalAmountBD()}</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+""")
+
+        // --- WORKSHEET 4: AUDIT CHECKS ---
         sb.append(""" <Worksheet ss:Name="Audit Checks">
   <Table ss:DefaultColumnWidth="140">
    <Column ss:Width="60"/>
@@ -293,4 +376,3 @@ class ExcelExportGenerator(private val context: Context) {
             .replace("'", "&apos;")
     }
 }
-

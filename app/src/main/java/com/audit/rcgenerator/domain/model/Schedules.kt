@@ -37,3 +37,32 @@ data class ScheduleReport(
     fun totalClosingBD(): BigDecimal = MoneyUtils.of(totalClosing)
 }
 
+@Serializable
+data class ItemizedScheduleRow(
+    val sNo: String,
+    val nameEn: String,
+    val nameTa: String,
+    val amount: String = "0.00"
+) {
+    fun amountBD(): BigDecimal = MoneyUtils.of(amount)
+}
+
+@Serializable
+data class ItemizedScheduleReport(
+    val titleEn: String,
+    val titleTa: String,
+    val scheduleNumber: String,
+    val rows: List<ItemizedScheduleRow>,
+    val totalAmount: String
+) {
+    fun totalAmountBD(): BigDecimal = MoneyUtils.of(totalAmount)
+}
+
+@Serializable
+data class AllSchedulesReport(
+    val debtorsSchedule: ScheduleReport,
+    val creditorsSchedule: ScheduleReport,
+    val miscIncomeSchedule: ItemizedScheduleReport,
+    val tradeExpensesSchedule: ItemizedScheduleReport,
+    val ecExpensesSchedule: ItemizedScheduleReport
+)

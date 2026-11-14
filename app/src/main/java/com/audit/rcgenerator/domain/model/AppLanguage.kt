@@ -7,3 +7,4 @@ enum class AppLanguage(val code: String, val displayName: String) {
     fun isEnglish(): Boolean = this == ENGLISH
     fun isTamil(): Boolean = this == TAMIL
 }
+

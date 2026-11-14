@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.audit.rcgenerator.domain.model.AppLanguage
 import com.audit.rcgenerator.domain.model.BalanceEffect
 import com.audit.rcgenerator.domain.model.PostingRule
 import com.audit.rcgenerator.ui.components.SectionHeader
@@ -28,6 +29,8 @@ fun PostingRulesScreen(
     modifier: Modifier = Modifier
 ) {
     val projectData by viewModel.projectData.collectAsState()
+    val appLanguage by viewModel.appLanguage.collectAsState()
+    val isEn = appLanguage == AppLanguage.ENGLISH
     val rules = projectData.postingRules
 
     var editingRule by remember { mutableStateOf<PostingRule?>(null) }
@@ -45,7 +48,8 @@ fun PostingRulesScreen(
     ) {
         SectionHeader(
             titleTa = "கணக்கு தலைப்புகள் மற்றும் விதிகள் (Posting Rules Table)",
-            titleEn = "Editable table mapping Account Head → R&C Line → Debtor/Creditor Balance Effect"
+            titleEn = "Editable table mapping Account Head → R&C Line → Debtor/Creditor Balance Effect",
+            isEn = isEn
         )
 
         Card(

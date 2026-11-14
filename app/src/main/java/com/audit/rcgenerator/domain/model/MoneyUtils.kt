@@ -32,6 +32,19 @@ object MoneyUtils {
     }
 
     /**
+     * Checks if a string represents a valid decimal number.
+     */
+    fun isValidDecimal(value: String?): Boolean {
+        if (value.isNullOrBlank()) return true
+        return try {
+            BigDecimal(value.replace(",", "").trim())
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
      * Formats BigDecimal with standard 2 decimal places and Indian comma grouping (or standard currency).
      * e.g., 36380328.40 -> 36,380,328.40
      */

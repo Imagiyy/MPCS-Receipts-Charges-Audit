@@ -10,9 +10,13 @@ class CalculationEngine {
         val statement: RCStatement,
         val debtorsSchedule: ScheduleReport,
         val creditorsSchedule: ScheduleReport,
+        val miscIncomeSchedule: ItemizedScheduleReport,
+        val tradeExpensesSchedule: ItemizedScheduleReport,
+        val ecExpensesSchedule: ItemizedScheduleReport,
         val unionAccountStatement: UnionAccountSummary,
         val milkReconciliation: MilkReconciliationSummary,
         val bankReconciliation: BankReconciliationSummary,
+        val cashBookSummary: CashBookSummary,
         val cashAndBankTieOut: CashBankTieOutSummary
     )
 
@@ -23,7 +27,20 @@ class CalculationEngine {
         val netBill: BigDecimal,
         val paymentsReceived: BigDecimal,
         val closingReceivable: BigDecimal,
-        val deductionItems: List<UnionDeductionItem>
+        val deductionItems: List<UnionDeductionItem>,
+        // Section B, C, D details
+        val prevGross: BigDecimal,
+        val prevDeductionsTotal: BigDecimal,
+        val prevNet: BigDecimal,
+        val currGross: BigDecimal,
+        val currDeductionsTotal: BigDecimal,
+        val currNet: BigDecimal,
+        val closingGrossDue: BigDecimal,
+        val closingDeductionsTotal: BigDecimal,
+        val closingNetReceivable: BigDecimal,
+        val expectedBankReceipt: BigDecimal,
+        val actualBankReceived: BigDecimal,
+        val variance: BigDecimal
     )
 
     data class MilkReconciliationSummary(
@@ -49,6 +66,18 @@ class CalculationEngine {
         val totalBankDebits: BigDecimal,
         val calculatedClosing: BigDecimal,
         val passBookClosing: BigDecimal,
+        val difference: BigDecimal,
+        val unionPaymentCredit: BigDecimal,
+        val expectedBankReceipt: BigDecimal,
+        val unionPaymentMatchesExpected: Boolean
+    )
+
+    data class CashBookSummary(
+        val openingCash: BigDecimal,
+        val cashInflows: BigDecimal,
+        val cashOutflows: BigDecimal,
+        val calculatedClosing: BigDecimal,
+        val physicalClosing: BigDecimal,
         val difference: BigDecimal
     )
 
@@ -109,21 +138,43 @@ class CalculationEngine {
             isShortage = isShortage
         )
 
-        // --- 2. Union Account Roll-Forward ---
-        val unionOpening = unionData.openingReceivableBD()
-        val unionDeductionsTotal = unionData.totalDeductionsBD()
-        val unionNetBill = unionData.netBillBD(unionSaleGross)
-        val unionReceived = unionData.paymentsReceivedBD()
-        val unionClosing = unionData.closingReceivableBD(unionSaleGross)
+        // --- 2. Union Account (Sections B, C, D & Expected Bank Receipt) ---
+        val prevGross = unionData.prevGrossBD()
+        val prevDedSum = unionData.sumPrevDeductionsBD()
+        val prevNet = unionData.prevNetBD()
+
+        val currGross = unionData.currGrossBD(unionSaleGross)
+        val currDedSum = unionData.sumCurrDeductionsBD()
+        val currNet = unionData.currNetBD(unionSaleGross)
+
+        val closingGrossDue = unionData.closingGrossDueBD()
+        val closingDedSum = unionData.sumClosingDeductionsBD()
+        val closingNet = unionData.closingNetReceivableBD()
+
+        val expectedBankReceipt = unionData.expectedBankReceiptBD(unionSaleGross)
+        val actualBankReceived = unionData.actualBankReceivedBD()
+        val unionVariance = unionData.varianceBD(unionSaleGross)
 
         val unionAccountSummary = UnionAccountSummary(
-            openingReceivable = unionOpening,
-            grossSales = unionSaleGross,
-            deductionsTotal = unionDeductionsTotal,
-            netBill = unionNetBill,
-            paymentsReceived = unionReceived,
-            closingReceivable = unionClosing,
-            deductionItems = unionData.deductions
+            openingReceivable = prevGross,
+            grossSales = currGross,
+            deductionsTotal = currDedSum,
+            netBill = currNet,
+            paymentsReceived = actualBankReceived,
+            closingReceivable = closingNet,
+            deductionItems = unionData.activeCurrDeductions(),
+            prevGross = prevGross,
+            prevDeductionsTotal = prevDedSum,
+            prevNet = prevNet,
+            currGross = currGross,
+            currDeductionsTotal = currDedSum,
+            currNet = currNet,
+            closingGrossDue = closingGrossDue,
+            closingDeductionsTotal = closingDedSum,
+            closingNetReceivable = closingNet,
+            expectedBankReceipt = expectedBankReceipt,
+            actualBankReceived = actualBankReceived,
+            variance = unionVariance
         )
 
         // Class A resale items (e.g. cattle feed & by-products resold to members at cost)
@@ -134,7 +185,7 @@ class CalculationEngine {
         var classCAdvanceRecovery = BigDecimal.ZERO
         var classDTdsReceivable = BigDecimal.ZERO
 
-        for (ded in unionData.deductions) {
+        for (ded in unionData.activeCurrDeductions()) {
             val amt = ded.amountBD()
             when (ded.deductionClass) {
                 DeductionClass.A_GOODS -> {
@@ -171,12 +222,18 @@ class CalculationEngine {
         }
 
         // --- 3. Receipts Side Lines ---
-        // Line 1: Miscellaneous Income = Paisa varavu + Bank misc income (interest)
+        // Line 1: Miscellaneous Income = Paisa varavu + other direct incomes + Bank misc income (interest) + Bank payment return
+        var otherDirectIncomesSum = BigDecimal.ZERO
+        for (item in dayBookCredit.otherDirectIncomes) {
+            otherDirectIncomesSum = otherDirectIncomesSum.add(item.amountBD())
+        }
         val line1MiscIncome = MoneyUtils.of(dayBookCredit.paisaVaravu)
+            .add(otherDirectIncomesSum)
             .add(bankData.bankInterestMiscIncomeBD())
+            .add(bankData.paymentReturnBD())
 
         // Line 2: Milk Sales
-        val line2aUnionMilk = unionSaleGross
+        val line2aUnionMilk = currGross
         val line2bLocalMilk = localSaleAmount
         val line2cFreeMilk = freeMilkAmount
         val line2dFeedResale = classAResaleCattleFeed
@@ -186,7 +243,6 @@ class CalculationEngine {
         val line3Shortage = if (isShortage) shortageAmount else BigDecimal.ZERO
 
         // Line 4a: Sundry Debtors Received items (reduces debtors)
-        // Also includes realization of opening Union receivable through bills
         var debtorReceiptsSum = BigDecimal.ZERO
         for (item in dayBookCredit.debtorReceipts) {
             debtorReceiptsSum = debtorReceiptsSum.add(item.amountBD())
@@ -225,8 +281,14 @@ class CalculationEngine {
             .add(otherManualReceipts)
             .setScale(2, RoundingMode.HALF_UP)
 
-        // Opening Balance = Cash in hand opening + Bank opening
-        val openingBalanceCurrent = bankData.totalOpeningBalanceBD()
+        // Opening Balance: Total opening balance of Bank + Cash.
+        // Automatically brings forward Previous Year Closing Balance if bank/cash opening was not manually split.
+        val bankCashOpening = bankData.totalOpeningBalanceBD()
+        val openingBalanceCurrent = if (bankCashOpening.compareTo(BigDecimal.ZERO) > 0) {
+            bankCashOpening
+        } else {
+            previousYearData.closingBalanceBD()
+        }
         val grandTotalReceiptsCurrent = totalReceiptsCurrent.add(openingBalanceCurrent).setScale(2, RoundingMode.HALF_UP)
 
         // --- 4. Payments Side Lines ---
@@ -267,7 +329,6 @@ class CalculationEngine {
         }
 
         // Line 5a: Sundry Debtors Paid items (increases debtors)
-        // includes day book debtor payments + Class B recoveries + Class D TDS + resale debtors created
         var debtorPaymentsSum = BigDecimal.ZERO
         for (item in dayBookDebit.debtorPayments) {
             debtorPaymentsSum = debtorPaymentsSum.add(item.amountBD())
@@ -277,7 +338,6 @@ class CalculationEngine {
             .add(classDTdsReceivable)
 
         // Line 5b: Sundry Creditors Paid items (reduces creditors)
-        // includes day book creditor payments + Class C advance recovery
         var creditorPaymentsSum = BigDecimal.ZERO
         for (item in dayBookDebit.creditorPayments) {
             creditorPaymentsSum = creditorPaymentsSum.add(item.amountBD())
@@ -370,7 +430,7 @@ class CalculationEngine {
             balanceDifference = MoneyUtils.format(balanceDifference)
         )
 
-        // --- 6. Sundry Debtors Roll-Forward Schedule ---
+        // --- 6. Sundry Debtors Roll-Forward Schedule (Schedule 5) ---
         val debtorRows = mutableListOf<LedgerRollForwardRow>()
         var totDebtorOpen = BigDecimal.ZERO
         var totDebtorAdd = BigDecimal.ZERO
@@ -382,28 +442,26 @@ class CalculationEngine {
             headId = "UNION_RECEIVABLE",
             nameEn = "Union Receivable",
             nameTa = "ஒன்றியத்திடம் வரவேண்டியது",
-            openingBalance = MoneyUtils.format(unionOpening),
-            additions = MoneyUtils.format(unionNetBill),
-            deductions = MoneyUtils.format(unionReceived),
-            closingBalance = MoneyUtils.format(unionClosing),
+            openingBalance = MoneyUtils.format(prevNet),
+            additions = MoneyUtils.format(currNet),
+            deductions = MoneyUtils.format(actualBankReceived),
+            closingBalance = MoneyUtils.format(closingNet),
             isDebtor = true
         )
         debtorRows.add(unionDebtorRow)
-        totDebtorOpen = totDebtorOpen.add(unionOpening)
-        totDebtorAdd = totDebtorAdd.add(unionNetBill)
-        totDebtorDed = totDebtorDed.add(unionReceived)
-        totDebtorClose = totDebtorClose.add(unionClosing)
+        totDebtorOpen = totDebtorOpen.add(prevNet)
+        totDebtorAdd = totDebtorAdd.add(currNet)
+        totDebtorDed = totDebtorDed.add(actualBankReceived)
+        totDebtorClose = totDebtorClose.add(closingNet)
 
         for (openHead in debtorOpeningHeads) {
             val openAmt = openHead.amountBD()
-            // find additions in dayBookDebit.debtorPayments
             var addAmt = BigDecimal.ZERO
             for (p in dayBookDebit.debtorPayments) {
                 if (p.code == openHead.code || p.nameEn.equals(openHead.nameEn, ignoreCase = true)) {
                     addAmt = addAmt.add(p.amountBD())
                 }
             }
-            // find collections in dayBookCredit.debtorReceipts
             var colAmt = BigDecimal.ZERO
             for (r in dayBookCredit.debtorReceipts) {
                 if (r.code == openHead.code || r.nameEn.equals(openHead.nameEn, ignoreCase = true)) {
@@ -411,11 +469,9 @@ class CalculationEngine {
                 }
             }
 
-            // check Class A/B/D allocations if matched to this head
             if (openHead.nameEn.contains("TDS", ignoreCase = true)) {
                 addAmt = addAmt.add(classDTdsReceivable)
             } else if (openHead.nameEn.contains("Feed", ignoreCase = true)) {
-                // If feed resale debtor created
                 addAmt = addAmt.add(classAResaleCattleFeed)
             } else if (openHead.nameEn.contains("Product", ignoreCase = true)) {
                 addAmt = addAmt.add(classAResaleByProducts)
@@ -453,7 +509,7 @@ class CalculationEngine {
             totalClosing = MoneyUtils.format(totDebtorClose)
         )
 
-        // --- 7. Sundry Creditors Roll-Forward Schedule ---
+        // --- 7. Sundry Creditors Roll-Forward Schedule (Schedule 6) ---
         val creditorRows = mutableListOf<LedgerRollForwardRow>()
         var totCredOpen = BigDecimal.ZERO
         var totCredAdd = BigDecimal.ZERO
@@ -462,14 +518,12 @@ class CalculationEngine {
 
         for (openHead in creditorOpeningHeads) {
             val openAmt = openHead.amountBD()
-            // find additions in dayBookCredit.creditorReceipts (increases liability)
             var addAmt = BigDecimal.ZERO
             for (r in dayBookCredit.creditorReceipts) {
                 if (r.code == openHead.code || r.nameEn.equals(openHead.nameEn, ignoreCase = true)) {
                     addAmt = addAmt.add(r.amountBD())
                 }
             }
-            // find payments in dayBookDebit.creditorPayments (reduces liability)
             var payAmt = BigDecimal.ZERO
             for (p in dayBookDebit.creditorPayments) {
                 if (p.code == openHead.code || p.nameEn.equals(openHead.nameEn, ignoreCase = true)) {
@@ -513,13 +567,131 @@ class CalculationEngine {
             totalClosing = MoneyUtils.format(totCredClose)
         )
 
-        // --- 8. Bank Reconciliation ---
+        // --- 8. Schedule 1: Miscellaneous Income Schedule ---
+        val miscIncomeRows = mutableListOf<ItemizedScheduleRow>()
+        var miscRowIdx = 1
+        if (MoneyUtils.of(dayBookCredit.paisaVaravu).compareTo(BigDecimal.ZERO) != 0) {
+            miscIncomeRows.add(
+                ItemizedScheduleRow(
+                    sNo = "${miscRowIdx++}",
+                    nameEn = "Paisa Varavu",
+                    nameTa = "பைசா வரவு",
+                    amount = MoneyUtils.format(MoneyUtils.of(dayBookCredit.paisaVaravu))
+                )
+            )
+        }
+        for (item in dayBookCredit.otherDirectIncomes) {
+            miscIncomeRows.add(
+                ItemizedScheduleRow(
+                    sNo = "${miscRowIdx++}",
+                    nameEn = item.nameEn.ifBlank { "Other Income" },
+                    nameTa = item.nameTa.ifBlank { "இதர நேரடி வரவு" },
+                    amount = MoneyUtils.format(item.amountBD())
+                )
+            )
+        }
+        if (bankData.bankInterestMiscIncomeBD().compareTo(BigDecimal.ZERO) != 0) {
+            miscIncomeRows.add(
+                ItemizedScheduleRow(
+                    sNo = "${miscRowIdx++}",
+                    nameEn = "Bank Interest & Misc Income",
+                    nameTa = "வங்கி வட்டி / இதர வரவு",
+                    amount = MoneyUtils.format(bankData.bankInterestMiscIncomeBD())
+                )
+            )
+        }
+        if (bankData.paymentReturnBD().compareTo(BigDecimal.ZERO) != 0) {
+            miscIncomeRows.add(
+                ItemizedScheduleRow(
+                    sNo = "${miscRowIdx++}",
+                    nameEn = "Payment Returned (Bank Credit)",
+                    nameTa = "திருப்பி வரப்பெற்ற தொகை",
+                    amount = MoneyUtils.format(bankData.paymentReturnBD())
+                )
+            )
+        }
+        for (extra in bankData.otherCredits) {
+            miscIncomeRows.add(
+                ItemizedScheduleRow(
+                    sNo = "${miscRowIdx++}",
+                    nameEn = extra.nameEn.ifBlank { "Other Bank Credit" },
+                    nameTa = extra.nameTa.ifBlank { "இதர வங்கி வரவு" },
+                    amount = MoneyUtils.format(extra.amountBD())
+                )
+            )
+        }
+
+        val miscIncomeSchedule = ItemizedScheduleReport(
+            titleEn = "Miscellaneous Income Schedule",
+            titleTa = "இதர வரவுகள் அறிக்கை",
+            scheduleNumber = "Schedule 1",
+            rows = miscIncomeRows,
+            totalAmount = MoneyUtils.format(line1MiscIncome)
+        )
+
+        // --- 9. Schedule 8: Trade Expenses Schedule ---
+        val tradeExpRows = mutableListOf<ItemizedScheduleRow>()
+        var tradeRowIdx = 1
+        for (item in dayBookDebit.tradeExpenses) {
+            tradeExpRows.add(
+                ItemizedScheduleRow(
+                    sNo = "${tradeRowIdx++}",
+                    nameEn = item.nameEn,
+                    nameTa = item.nameTa,
+                    amount = MoneyUtils.format(item.amountBD())
+                )
+            )
+        }
+        if (bankData.bankCommissionExpensesBD().compareTo(BigDecimal.ZERO) != 0) {
+            tradeExpRows.add(
+                ItemizedScheduleRow(
+                    sNo = "${tradeRowIdx++}",
+                    nameEn = "Bank Commission & Charges",
+                    nameTa = "வங்கி கமிஷன் / கட்டணம்",
+                    amount = MoneyUtils.format(bankData.bankCommissionExpensesBD())
+                )
+            )
+        }
+
+        val tradeExpensesSchedule = ItemizedScheduleReport(
+            titleEn = "Trade Expenses Schedule",
+            titleTa = "வியாபாரச் செலவுகள் அறிக்கை",
+            scheduleNumber = "Schedule 8",
+            rows = tradeExpRows,
+            totalAmount = MoneyUtils.format(line1TradeExpenses)
+        )
+
+        // --- 10. Schedule 9: Establishment & Contingencies Expenses Schedule ---
+        val ecExpRows = mutableListOf<ItemizedScheduleRow>()
+        var ecRowIdx = 1
+        for (item in dayBookDebit.ecExpenses) {
+            ecExpRows.add(
+                ItemizedScheduleRow(
+                    sNo = "${ecRowIdx++}",
+                    nameEn = item.nameEn,
+                    nameTa = item.nameTa,
+                    amount = MoneyUtils.format(item.amountBD())
+                )
+            )
+        }
+
+        val ecExpensesSchedule = ItemizedScheduleReport(
+            titleEn = "Establishment & Contingency Expenses Schedule",
+            titleTa = "நிர்வாக மற்றும் இதர செலவுகள் அறிக்கை",
+            scheduleNumber = "Schedule 9",
+            rows = ecExpRows,
+            totalAmount = MoneyUtils.format(line2EcExpenses)
+        )
+
+        // --- 11. Bank Reconciliation ---
         val bankOpening = bankData.bankOpeningBalanceBD()
         val bankCredits = bankData.totalBankCreditsBD()
         val bankDebits = bankData.totalBankDebitsBD()
         val bankCalcClosing = bankData.calculatedBankClosingBD()
         val bankPassBookClosing = bankData.bankClosingBalancePassBookBD()
         val bankDiff = bankData.bankReconciliationDifferenceBD()
+        val unionPaymentCredit = bankData.unionBillReceivedIntoBankBD()
+        val unionPaymentMatches = unionPaymentCredit.compareTo(expectedBankReceipt) == 0
 
         val bankReconciliation = BankReconciliationSummary(
             openingPassBook = bankOpening,
@@ -527,10 +699,41 @@ class CalculationEngine {
             totalBankDebits = bankDebits,
             calculatedClosing = bankCalcClosing,
             passBookClosing = bankPassBookClosing,
-            difference = bankDiff
+            difference = bankDiff,
+            unionPaymentCredit = unionPaymentCredit,
+            expectedBankReceipt = expectedBankReceipt,
+            unionPaymentMatchesExpected = unionPaymentMatches
         )
 
-        // --- 9. Cash and Bank Tie-Out ---
+        // --- 12. Cash Book Summary ---
+        val cashOpening = bankData.cashInHandOpeningBD()
+        val cashInflows = debtorReceiptsSum
+            .add(creditorReceiptsSum)
+            .add(MoneyUtils.of(dayBookCredit.paisaVaravu))
+            .add(otherDirectIncomesSum)
+            .add(MoneyUtils.of(dayBookCredit.bankWithdrawalsContra))
+
+        val cashOutflows = dayBookTradeExpensesSum
+            .add(dayBookEcExpensesSum)
+            .add(MoneyUtils.of(dayBookDebit.auditFees))
+            .add(debtorPaymentsSum)
+            .add(creditorPaymentsSum)
+            .add(MoneyUtils.of(dayBookDebit.bankCashDepositsContra))
+
+        val calcCashClosing = cashOpening.add(cashInflows).subtract(cashOutflows).setScale(2, RoundingMode.HALF_UP)
+        val physCashClosing = bankData.cashInHandClosingBD()
+        val cashDiff = calcCashClosing.subtract(physCashClosing)
+
+        val cashBookSummary = CashBookSummary(
+            openingCash = cashOpening,
+            cashInflows = cashInflows,
+            cashOutflows = cashOutflows,
+            calculatedClosing = calcCashClosing,
+            physicalClosing = physCashClosing,
+            difference = cashDiff
+        )
+
+        // --- 13. Cash and Bank Tie-Out ---
         val physicalClosing = bankData.totalClosingBalancePhysicalBD()
         val unreconciledDiff = closingBalanceCurrent.subtract(physicalClosing)
 
@@ -560,9 +763,13 @@ class CalculationEngine {
             statement = statement,
             debtorsSchedule = debtorsSchedule,
             creditorsSchedule = creditorsSchedule,
+            miscIncomeSchedule = miscIncomeSchedule,
+            tradeExpensesSchedule = tradeExpensesSchedule,
+            ecExpensesSchedule = ecExpensesSchedule,
             unionAccountStatement = unionAccountSummary,
             milkReconciliation = milkReconciliation,
             bankReconciliation = bankReconciliation,
+            cashBookSummary = cashBookSummary,
             cashAndBankTieOut = cashAndBankTieOut
         )
     }

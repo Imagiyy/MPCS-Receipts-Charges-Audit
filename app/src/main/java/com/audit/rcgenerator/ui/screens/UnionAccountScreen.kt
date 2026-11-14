@@ -7,7 +7,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,14 +18,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.audit.rcgenerator.domain.model.AppLanguage
 import com.audit.rcgenerator.domain.model.DeductionClass
 import com.audit.rcgenerator.domain.model.MoneyUtils
 import com.audit.rcgenerator.domain.model.UnionDeductionItem
 import com.audit.rcgenerator.ui.components.MoneyInputField
 import com.audit.rcgenerator.ui.components.SectionHeader
+import com.audit.rcgenerator.ui.components.SectionSaveButton
 import com.audit.rcgenerator.ui.theme.BalanceGreen
+import com.audit.rcgenerator.ui.theme.ErrorRed
 import com.audit.rcgenerator.ui.theme.TamilFontFamily
 import com.audit.rcgenerator.ui.viewmodel.AuditViewModel
+import java.math.BigDecimal
 
 @Composable
 fun UnionAccountScreen(
@@ -31,16 +37,30 @@ fun UnionAccountScreen(
     modifier: Modifier = Modifier
 ) {
     val projectData by viewModel.projectData.collectAsState()
+    val appLanguage by viewModel.appLanguage.collectAsState()
+    val isEn = appLanguage == AppLanguage.ENGLISH
     val union = projectData.unionData
-    val grossUnionSales = projectData.milkData.unionSaleGrossAmountBD()
+    val autoGrossMilk = projectData.milkData.unionSaleGrossAmountBD()
 
-    var openingReceivable by remember(union) { mutableStateOf(union.openingReceivable) }
-    var paymentsReceived by remember(union) { mutableStateOf(union.paymentsReceived) }
-    val deductions = remember(union) { union.deductions.toMutableStateList() }
+    var prevGross by remember(union) { mutableStateOf(union.prevGrossBD().toPlainString()) }
+    val prevDeductions = remember(union) { union.prevDeductions.toMutableStateList() }
 
+    var currGross by remember(union) {
+        val g = union.currGrossBD(autoGrossMilk)
+        mutableStateOf(if (g.compareTo(BigDecimal.ZERO) != 0) g.toPlainString() else autoGrossMilk.toPlainString())
+    }
+    val currDeductions = remember(union) { union.activeCurrDeductions().toMutableStateList() }
+
+    var closingGrossDue by remember(union) { mutableStateOf(union.closingGrossDue) }
+    val closingDeductions = remember(union) { union.closingDeductions.toMutableStateList() }
+
+    var actualBankReceived by remember(union) { mutableStateOf(union.actualBankReceivedBD().toPlainString()) }
+
+    // Dialog for adding custom deduction
     var showAddDialog by remember { mutableStateOf(false) }
-    var newDedNameTa by remember { mutableStateOf("") }
+    var addTargetSection by remember { mutableStateOf("CURR") } // "PREV", "CURR", "CLOSING"
     var newDedNameEn by remember { mutableStateOf("") }
+    var newDedNameTa by remember { mutableStateOf("") }
     var newDedAmount by remember { mutableStateOf("0.00") }
     var newDedClass by remember { mutableStateOf(DeductionClass.A_GOODS) }
     var newDedIsAddition by remember { mutableStateOf(false) }
@@ -50,11 +70,51 @@ fun UnionAccountScreen(
     fun saveChanges() {
         viewModel.updateUnionData(
             union.copy(
-                openingReceivable = openingReceivable,
-                paymentsReceived = paymentsReceived,
-                deductions = deductions.toList()
+                prevGross = prevGross,
+                prevDeductions = prevDeductions.toList(),
+                currGross = currGross,
+                currDeductions = currDeductions.toList(),
+                closingGrossDue = closingGrossDue,
+                closingDeductions = closingDeductions.toList(),
+                actualBankReceived = actualBankReceived,
+                openingReceivable = prevGross,
+                deductions = currDeductions.toList(),
+                paymentsReceived = actualBankReceived
             )
         )
+    }
+
+    // Calculations for live display
+    val prevNet = remember(prevGross, prevDeductions.toList()) {
+        val g = MoneyUtils.of(prevGross)
+        var d = BigDecimal.ZERO
+        for (item in prevDeductions) d = d.add(item.amountBD())
+        g.subtract(d).setScale(2)
+    }
+
+    val currNet = remember(currGross, currDeductions.toList()) {
+        val g = MoneyUtils.of(currGross)
+        var d = BigDecimal.ZERO
+        for (item in currDeductions) {
+            val amt = item.amountBD()
+            if (item.isAddition) d = d.subtract(amt) else d = d.add(amt)
+        }
+        g.subtract(d).setScale(2)
+    }
+
+    val closingNet = remember(closingGrossDue, closingDeductions.toList()) {
+        val g = MoneyUtils.of(closingGrossDue)
+        var d = BigDecimal.ZERO
+        for (item in closingDeductions) d = d.add(item.amountBD())
+        g.subtract(d).setScale(2)
+    }
+
+    val expectedBankReceipt = remember(prevNet, currNet, closingNet) {
+        prevNet.add(currNet).subtract(closingNet).setScale(2)
+    }
+
+    val variance = remember(actualBankReceived, expectedBankReceipt) {
+        MoneyUtils.of(actualBankReceived).subtract(expectedBankReceipt).setScale(2)
     }
 
     Column(
@@ -66,62 +126,126 @@ fun UnionAccountScreen(
     ) {
         SectionHeader(
             titleTa = "ஒன்றியக் கணக்கு மற்றும் பிடித்தங்கள் (Union Account)",
-            titleEn = "Track Union gross sales, bill deductions, bank realization, and closing receivable"
+            titleEn = "Track Union gross sales, itemized deductions, net dues, and bank reconciliation",
+            isEn = isEn
         )
 
-        // Summary Card
+        // Final Bank Reconciliation Summary (Top Highlight)
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "ஒன்றிய இருப்பு ஒப்புரவு சுருக்கம் (Summary)",
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontFamily = TamilFontFamily
-                )
-                Text("மொத்த விற்பனை (Gross Sales): ₹ ${MoneyUtils.format(grossUnionSales)}", fontSize = 12.sp)
-                Text("மொத்த பிடித்தங்கள் (Deductions): ₹ ${MoneyUtils.format(union.totalDeductionsBD())}", fontSize = 12.sp)
-                Text(
-                    text = "நிகர பில் தொகை (Net Bill): ₹ ${MoneyUtils.format(union.netBillBD(grossUnionSales))}",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
-                )
-                Text(
-                    text = "இறுதி வரவேண்டிய நிலுவை (Closing Receivable): ₹ ${MoneyUtils.format(union.closingReceivableBD(grossUnionSales))}",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp,
-                    color = BalanceGreen
-                )
-            }
-        }
-
-        // Opening & Received Inputs
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(12.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                MoneyInputField(
-                    labelEn = "Opening Union Receivable (from Debtors Schedule)",
-                    labelTa = "தொடக்க ஒன்றிய நிலுவை (வரவேண்டியது)",
-                    value = openingReceivable,
-                    onValueChange = { openingReceivable = it; saveChanges() }
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = if (isEn) "Final Bank Reconciliation Summary" else "ஒன்றிய வங்கி வரவு சுருக்கம் (Bank Reconciliation)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontFamily = if (isEn) null else TamilFontFamily
                 )
+                Text(
+                    text = "Expected_Bank_Receipt = Prev_Net + Curr_Net - Closing_Net",
+                    fontSize = 11.sp,
+                    color = Color.DarkGray
+                )
+                HorizontalDivider()
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (isEn) "Prev_Net:" else "சென்ற ஆண்டு நிகர நிலுவை (Prev Net):", fontSize = 12.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                    Text("₹ ${MoneyUtils.format(prevNet)}", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (isEn) "(+) Curr_Net:" else "(+) நடப்பு ஆண்டு நிகர விற்பனை (Curr Net):", fontSize = 12.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                    Text("₹ ${MoneyUtils.format(currNet)}", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (isEn) "(-) Closing_Net:" else "(-) ஆண்டு இறுதி நிகர நிலுவை (Closing Net):", fontSize = 12.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                    Text("₹ ${MoneyUtils.format(closingNet)}", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                }
+                HorizontalDivider()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isEn) "Expected Bank Receipt:" else "எதிர்பார்க்கப்படும் வங்கி வரவு:",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp,
+                        fontFamily = if (isEn) null else TamilFontFamily
+                    )
+                    Text(
+                        text = "₹ ${MoneyUtils.format(expectedBankReceipt)}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
                 MoneyInputField(
-                    labelEn = "Union Payments Received (Realized into Bank)",
-                    labelTa = "வங்கியில் பெறப்பட்ட ஒன்றிய தொகை",
-                    value = paymentsReceived,
-                    onValueChange = { paymentsReceived = it; saveChanges() }
+                    labelEn = "Actual Bank Received (Passbook Realization)",
+                    labelTa = "வங்கி பாஸ்புக்கில் வரவு வைக்கப்பட்ட உண்மைத் தொகை",
+                    value = actualBankReceived,
+                    onValueChange = { actualBankReceived = it; saveChanges() }
+                )
+
+                // Variance Indicator
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (variance.compareTo(BigDecimal.ZERO) == 0) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (variance.compareTo(BigDecimal.ZERO) == 0) Icons.Default.CheckCircle else Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = if (variance.compareTo(BigDecimal.ZERO) == 0) BalanceGreen else ErrorRed,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = when {
+                                variance.compareTo(BigDecimal.ZERO) == 0 -> if (isEn) "Matched with Bank (No Variance)" else "வங்கி வரவுடன் துல்லியமாகப் பொருந்துகிறது"
+                                variance > BigDecimal.ZERO -> if (isEn) "Surplus Variance (+)" else "உபரி வரவு வேறுபாடு (+)"
+                                else -> if (isEn) "Shortfall Variance (-)" else "குறைவு வரவு வேறுபாடு (-)"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = if (variance.compareTo(BigDecimal.ZERO) == 0) BalanceGreen else ErrorRed,
+                            fontFamily = if (isEn) null else TamilFontFamily
+                        )
+                    }
+                    Text(
+                        text = "₹ ${MoneyUtils.format(variance.abs())}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        color = if (variance.compareTo(BigDecimal.ZERO) == 0) BalanceGreen else ErrorRed
+                    )
+                }
+
+                SectionSaveButton(
+                    title = if (isEn) "✓ Save & Validate Bank Reconciliation" else "✓ வங்கி வரவு & ஒப்புரவை சரிபார்த்து சேமி (Save Bank Rec)",
+                    onClick = {
+                        saveChanges()
+                        viewModel.showMessage(
+                            if (isEn) "✓ Union bank reconciliation summary validated and saved"
+                            else "✓ ஒன்றிய வங்கி வரவு ஒப்புரவு விவரங்கள் சரிபார்க்கப்பட்டு சேமிக்கப்பட்டது"
+                        )
+                    }
                 )
             }
         }
 
-        // Deductions List
+        // Section B: Previous Year Receivables
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -136,101 +260,352 @@ fun UnionAccountScreen(
                 ) {
                     Column {
                         Text(
-                            text = "ஒன்றிய பில் பிடித்தங்கள் (Deductions)",
+                            text = if (isEn) "Section B: Previous Year Receivables" else "பிரிவு B: சென்ற ஆண்டு ஒன்றிய நிலுவை (Previous Year)",
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
-                            fontFamily = TamilFontFamily
+                            fontFamily = if (isEn) null else TamilFontFamily
                         )
                         Text(
-                            text = "Class A: Goods | B: Recoveries | C: Advance | D: Tax | E: Incentive",
-                            fontSize = 10.sp,
+                            text = "Prev_Net = Prev_Gross - Sum(Prev_Deductions)",
+                            fontSize = 11.sp,
                             color = Color.Gray
                         )
                     }
-                    IconButton(onClick = { showAddDialog = true }) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = "Add Deduction")
+                    Button(
+                        onClick = {
+                            addTargetSection = "PREV"
+                            newDedNameEn = ""
+                            newDedNameTa = ""
+                            newDedAmount = "0.00"
+                            showAddDialog = true
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isEn) "Add Deduction" else "பிடித்தம் சேர்", fontSize = 12.sp, fontFamily = if (isEn) null else TamilFontFamily)
                     }
                 }
 
-                deductions.forEachIndexed { index, ded ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                    ) {
+                MoneyInputField(
+                    labelEn = "Prev_Gross: Gross receivable carried forward",
+                    labelTa = "சென்ற ஆண்டிலிருந்து எடுத்துவரப்பட்ட மொத்த நிலுவை",
+                    value = prevGross,
+                    onValueChange = { prevGross = it; saveChanges() }
+                )
+
+                if (prevDeductions.isNotEmpty()) {
+                    Text(
+                        text = if (isEn) "Itemized Deductions against Previous Year:" else "சென்ற ஆண்டு நிலுவை மீதான பிடித்தங்கள்:",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.DarkGray
+                    )
+                    prevDeductions.forEachIndexed { index, ded ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ded.nameTa,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFamily = TamilFontFamily
-                                )
-                                Text(
-                                    text = "${ded.nameEn} • [${ded.deductionClass.name.take(7)}]",
-                                    fontSize = 10.sp,
-                                    color = Color.Gray
-                                )
-                            }
                             MoneyInputField(
-                                labelEn = if (ded.isAddition) "Addition (+)" else "Deduction (-)",
-                                labelTa = if (ded.isAddition) "கூடுதல் (+)" else "பிடித்தம் (-)",
+                                labelEn = ded.nameEn,
+                                labelTa = ded.nameTa,
                                 value = ded.amount,
                                 onValueChange = { newVal ->
-                                    deductions[index] = ded.copy(amount = newVal)
+                                    prevDeductions[index] = ded.copy(amount = newVal)
                                     saveChanges()
                                 },
-                                modifier = Modifier.width(170.dp)
+                                modifier = Modifier.weight(1f)
                             )
-                        }
-
-                        // Resold at cost toggle for Class A
-                        if (ded.deductionClass == DeductionClass.A_GOODS) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Checkbox(
-                                    checked = ded.resoldToMembersAtCost,
-                                    onCheckedChange = { checked ->
-                                        deductions[index] = ded.copy(resoldToMembersAtCost = checked)
-                                        saveChanges()
-                                    }
-                                )
-                                Text(
-                                    text = "உறுப்பினர்களுக்கு அடக்கவிலையில் வழங்கியது (Resold to members at cost)",
-                                    fontSize = 10.5.sp,
-                                    fontFamily = TamilFontFamily
-                                )
+                            IconButton(onClick = {
+                                prevDeductions.removeAt(index)
+                                saveChanges()
+                            }) {
+                                Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete", tint = Color.Gray)
                             }
                         }
-                        Divider(modifier = Modifier.padding(top = 4.dp))
                     }
                 }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFFF1F8E9), RoundedCornerShape(8.dp))
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isEn) "Prev_Net (Calculated):" else "சென்ற ஆண்டு நிகர நிலுவை (Prev_Net):",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        fontFamily = if (isEn) null else TamilFontFamily
+                    )
+                    Text("₹ ${MoneyUtils.format(prevNet)}", fontWeight = FontWeight.Bold, color = BalanceGreen, fontSize = 13.sp)
+                }
+
+                SectionSaveButton(
+                    title = if (isEn) "✓ Save & Validate Section B" else "✓ பிரிவு B: சென்ற ஆண்டு நிலுவையை சரிபார்த்து சேமி (Save Section B)",
+                    onClick = {
+                        saveChanges()
+                        viewModel.showMessage(
+                            if (isEn) "✓ Section B (Previous Year Receivables) validated and saved"
+                            else "✓ பிரிவு B (சென்ற ஆண்டு நிலுவை) சரிபார்க்கப்பட்டு சேமிக்கப்பட்டது"
+                        )
+                    }
+                )
+            }
+        }
+
+        // Section C: Current Year Receivables
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(12.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = if (isEn) "Section C: Current Year Receivables" else "பிரிவு C: நடப்பு ஆண்டு ஒன்றிய விற்பனை & பிடித்தங்கள்",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontFamily = if (isEn) null else TamilFontFamily
+                        )
+                        Text(
+                            text = "Curr_Net = Curr_Gross - Sum(Curr_Deductions)",
+                            fontSize = 11.sp,
+                            color = Color.Gray
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            addTargetSection = "CURR"
+                            newDedNameEn = ""
+                            newDedNameTa = ""
+                            newDedAmount = "0.00"
+                            showAddDialog = true
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isEn) "Add Deduction / Other" else "கூடுதல் பிடித்தம்", fontSize = 12.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                    }
+                }
+
+                MoneyInputField(
+                    labelEn = "Curr_Gross: Gross sales generated in Current Year",
+                    labelTa = "நடப்பு ஆண்டு மொத்த ஒன்றிய பால் விற்பனை (Curr_Gross)",
+                    value = currGross,
+                    onValueChange = { currGross = it; saveChanges() }
+                )
+
+                Text(
+                    text = if (isEn) "Current Year Deductions:" else "நடப்பு ஆண்டு பிடித்தங்கள்:",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.DarkGray
+                )
+
+                currDeductions.forEachIndexed { index, ded ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MoneyInputField(
+                            labelEn = ded.nameEn,
+                            labelTa = ded.nameTa,
+                            value = ded.amount,
+                            onValueChange = { newVal ->
+                                currDeductions[index] = ded.copy(amount = newVal)
+                                saveChanges()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (ded.isCustom) {
+                            IconButton(onClick = {
+                                currDeductions.removeAt(index)
+                                saveChanges()
+                            }) {
+                                Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete", tint = Color.Gray)
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFFF1F8E9), RoundedCornerShape(8.dp))
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isEn) "Curr_Net (Calculated):" else "நடப்பு ஆண்டு நிகர பில் (Curr_Net):",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        fontFamily = if (isEn) null else TamilFontFamily
+                    )
+                    Text("₹ ${MoneyUtils.format(currNet)}", fontWeight = FontWeight.Bold, color = BalanceGreen, fontSize = 13.sp)
+                }
+
+                SectionSaveButton(
+                    title = if (isEn) "✓ Save & Validate Section C" else "✓ பிரிவு C: நடப்பு ஆண்டு ஒன்றிய கணக்கை சரிபார்த்து சேமி (Save Section C)",
+                    onClick = {
+                        saveChanges()
+                        viewModel.showMessage(
+                            if (isEn) "✓ Section C (Current Year Receivables) validated and saved"
+                            else "✓ பிரிவு C (நடப்பு ஆண்டு விற்பனை/பிடித்தங்கள்) சரிபார்க்கப்பட்டு சேமிக்கப்பட்டது"
+                        )
+                    }
+                )
+            }
+        }
+
+        // Section D: Closing Pending Dues (Carry Forward to Next Year)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            shape = RoundedCornerShape(12.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = if (isEn) "Section D: Closing Pending Dues" else "பிரிவு D: ஆண்டு இறுதி நிலுவை (Closing Pending Dues)",
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontFamily = if (isEn) null else TamilFontFamily
+                        )
+                        Text(
+                            text = "Closing_Net = Closing_Gross_Due - Sum(Closing_Deductions)",
+                            fontSize = 11.sp,
+                            color = Color.Gray
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            addTargetSection = "CLOSING"
+                            newDedNameEn = ""
+                            newDedNameTa = ""
+                            newDedAmount = "0.00"
+                            showAddDialog = true
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isEn) "Add Deduction" else "பிடித்தம் சேர்", fontSize = 12.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                    }
+                }
+
+                MoneyInputField(
+                    labelEn = "Closing_Gross_Due: Unpaid gross remaining at year end",
+                    labelTa = "ஆண்டு இறுதியில் வழங்கப்படாமல் உள்ள மொத்த நிலுவை",
+                    value = closingGrossDue,
+                    onValueChange = { closingGrossDue = it; saveChanges() }
+                )
+
+                if (closingDeductions.isNotEmpty()) {
+                    Text(
+                        text = if (isEn) "Deductions applicable to Pending Due:" else "நிலுவை மீதான பிடித்தங்கள்:",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.DarkGray
+                    )
+                    closingDeductions.forEachIndexed { index, ded ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            MoneyInputField(
+                                labelEn = ded.nameEn,
+                                labelTa = ded.nameTa,
+                                value = ded.amount,
+                                onValueChange = { newVal ->
+                                    closingDeductions[index] = ded.copy(amount = newVal)
+                                    saveChanges()
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = {
+                                closingDeductions.removeAt(index)
+                                saveChanges()
+                            }) {
+                                Icon(imageVector = Icons.Default.Delete, contentDescription = "Delete", tint = Color.Gray)
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFFF1F8E9), RoundedCornerShape(8.dp))
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isEn) "Closing_Net_Receivable (Calculated):" else "அடுத்த ஆண்டுக்கு செல்லும் நிகர நிலுவை (Closing_Net):",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        fontFamily = if (isEn) null else TamilFontFamily
+                    )
+                    Text("₹ ${MoneyUtils.format(closingNet)}", fontWeight = FontWeight.Bold, color = BalanceGreen, fontSize = 13.sp)
+                }
+
+                SectionSaveButton(
+                    title = if (isEn) "✓ Save & Validate Section D" else "✓ பிரிவு D: இறுதி நிலுவையை சரிபார்த்து சேமி (Save Section D)",
+                    onClick = {
+                        saveChanges()
+                        viewModel.showMessage(
+                            if (isEn) "✓ Section D (Closing Pending Dues) validated and saved"
+                            else "✓ பிரிவு D (இறுதி நிலுவை & பிடித்தங்கள்) சரிபார்க்கப்பட்டு சேமிக்கப்பட்டது"
+                        )
+                    }
+                )
             }
         }
     }
 
-    // Add Deduction Dialog
+    // Add Custom Deduction Dialog
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("புதிய பிடித்தம் (Add Union Deduction)", fontFamily = TamilFontFamily) },
+            title = {
+                Text(
+                    text = when (addTargetSection) {
+                        "PREV" -> if (isEn) "Add Deduction (Previous Year)" else "சென்ற ஆண்டு நிலுவை பிடித்தம்"
+                        "CLOSING" -> if (isEn) "Add Deduction (Closing Pending)" else "இறுதி நிலுவை பிடித்தம்"
+                        else -> if (isEn) "Add Deduction / Other (Current Year)" else "கூடுதல் ஒன்றிய பிடித்தம் (Others)"
+                    },
+                    fontFamily = if (isEn) null else TamilFontFamily
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
-                        value = newDedNameTa,
-                        onValueChange = { newDedNameTa = it },
-                        label = { Text("பெயர் (தமிழ்)", fontFamily = TamilFontFamily) },
+                        value = newDedNameEn,
+                        onValueChange = { newDedNameEn = it },
+                        label = { Text("Deduction Name (English)") },
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
-                        value = newDedNameEn,
-                        onValueChange = { newDedNameEn = it },
-                        label = { Text("Name (English)") },
+                        value = newDedNameTa,
+                        onValueChange = { newDedNameTa = it },
+                        label = { Text("பிடித்தம் பெயர் (தமிழ்)", fontFamily = TamilFontFamily) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     MoneyInputField(
@@ -239,40 +614,37 @@ fun UnionAccountScreen(
                         value = newDedAmount,
                         onValueChange = { newDedAmount = it }
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = newDedIsAddition,
-                            onCheckedChange = { newDedIsAddition = it }
-                        )
-                        Text("பில்லில் சேர்க்க வேண்டிய தொகை (Addition to Bill e.g. Incentive)", fontSize = 11.sp)
-                    }
                 }
             },
             confirmButton = {
                 Button(onClick = {
                     if (newDedNameTa.isNotBlank() || newDedNameEn.isNotBlank()) {
-                        val newDed = UnionDeductionItem(
-                            id = "UD_${System.currentTimeMillis()}",
+                        val newEntry = UnionDeductionItem(
+                            id = "UD_CUSTOM_${System.currentTimeMillis()}",
                             nameEn = newDedNameEn.ifBlank { newDedNameTa },
                             nameTa = newDedNameTa.ifBlank { newDedNameEn },
                             amount = newDedAmount,
                             deductionClass = newDedClass,
-                            isAddition = newDedIsAddition
+                            isAddition = newDedIsAddition,
+                            isCustom = true
                         )
-                        deductions.add(newDed)
+                        when (addTargetSection) {
+                            "PREV" -> prevDeductions.add(newEntry)
+                            "CLOSING" -> closingDeductions.add(newEntry)
+                            else -> currDeductions.add(newEntry)
+                        }
                         saveChanges()
                     }
                     showAddDialog = false
                 }) {
-                    Text("சேர் (Add)", fontFamily = TamilFontFamily)
+                    Text(if (isEn) "Add" else "சேர் (Add)", fontFamily = if (isEn) null else TamilFontFamily)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddDialog = false }) {
-                    Text("ரத்து (Cancel)", fontFamily = TamilFontFamily)
+                    Text(if (isEn) "Cancel" else "ரத்து (Cancel)", fontFamily = if (isEn) null else TamilFontFamily)
                 }
             }
         )
     }
 }
-

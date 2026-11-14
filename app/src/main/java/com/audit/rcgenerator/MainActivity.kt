@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.NavHost
@@ -191,28 +192,36 @@ class MainActivity : ComponentActivity() {
                                 title = {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.clickable { showSocietyMenu = true }
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { showSocietyMenu = true }
                                     ) {
-                                        Column {
+                                        Column(modifier = Modifier.weight(1f, fill = false)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(
                                                     text = projectData.profile.societyCode.ifBlank { "SELECT SOCIETY" },
-                                                    fontSize = 15.sp,
+                                                    fontSize = 14.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color.White
+                                                    color = Color.White,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                                 Icon(
                                                     Icons.Default.ArrowDropDown,
                                                     contentDescription = "Switch Society",
                                                     tint = Color.White,
-                                                    modifier = Modifier.size(20.dp)
+                                                    modifier = Modifier.size(18.dp)
                                                 )
                                             }
                                             Text(
                                                 text = getScreenTitle(currentRoute, isEn),
                                                 fontSize = 11.sp,
-                                                color = Color.White.copy(alpha = 0.85f),
-                                                fontFamily = if (isEn) null else TamilFontFamily
+                                                color = Color.White.copy(alpha = 0.9f),
+                                                fontFamily = if (isEn) null else TamilFontFamily,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
 
@@ -286,21 +295,20 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 actions = {
-                                    // Language Toggle Button: English / தமிழ்
-                                    OutlinedButton(
+                                    // Language Toggle Button: English / தமிழ் (Compact)
+                                    FilledTonalButton(
                                         onClick = { viewModel.toggleLanguage() },
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = Color.White.copy(alpha = 0.15f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = Color.White.copy(alpha = 0.2f),
                                             contentColor = Color.White
                                         ),
-                                        border = ButtonDefaults.outlinedButtonBorder.copy(brush = androidx.compose.ui.graphics.SolidColor(Color.White.copy(alpha = 0.5f))),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                        modifier = Modifier.height(30.dp)
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.height(28.dp)
                                     ) {
                                         Text(
-                                            text = if (isEn) "தமிழ்" else "English",
-                                            fontSize = 11.sp,
+                                            text = if (isEn) "தமிழ்" else "ENG",
+                                            fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -491,18 +499,18 @@ class MainActivity : ComponentActivity() {
 
     private fun getScreenTitle(route: String, isEn: Boolean): String {
         return when (route) {
-            "dashboard" -> if (isEn) "Dashboard" else "முகப்பு (Dashboard)"
-            "society_setup" -> if (isEn) "Society Setup" else "சங்க விவரங்கள் (Setup)"
-            "previous_year" -> if (isEn) "Previous Year" else "கடந்த ஆண்டு (Prev Year)"
-            "milk_data" -> if (isEn) "Milk Data" else "பால் வரவு செலவு (Milk)"
-            "day_book_credit" -> if (isEn) "Day Book Credit" else "நாள் குறிப்பேடு வரவு (Credit)"
-            "day_book_debit" -> if (isEn) "Day Book Debit" else "நாள் குறிப்பேடு செலவு (Debit)"
-            "union_account" -> if (isEn) "Union Account" else "ஒன்றியக் கணக்கு (Union)"
-            "bank_tie_out" -> if (isEn) "Bank & Cash" else "வங்கி & ரொக்கம் (Bank)"
-            "rc_statement" -> if (isEn) "R&C Statement" else "R&C அறிக்கை (Statement)"
-            "schedules" -> if (isEn) "Schedules" else "துணை அட்டவணைகள் (Schedules)"
-            "audit_checks" -> if (isEn) "Audit Checks" else "தணிக்கை சோதனைகள் (Checks)"
-            "posting_rules" -> if (isEn) "Posting Rules" else "விதிகள் மேலாண்மை (Rules)"
+            "dashboard" -> if (isEn) "Dashboard" else "முகப்பு"
+            "society_setup" -> if (isEn) "Society Setup" else "சங்க விவரங்கள்"
+            "previous_year" -> if (isEn) "Previous Year Data" else "கடந்த ஆண்டு ஒப்பீடு"
+            "milk_data" -> if (isEn) "Milk Purchase & Sales" else "பால் வரவு செலவு"
+            "day_book_credit" -> if (isEn) "Day Book Credit (Part 1)" else "நாள் குறிப்பேடு வரவு"
+            "day_book_debit" -> if (isEn) "Day Book Debit (Part 2)" else "நாள் குறிப்பேடு செலவு"
+            "union_account" -> if (isEn) "Union Account" else "ஒன்றியக் கணக்கு"
+            "bank_tie_out" -> if (isEn) "Bank & Cash" else "வங்கி & ரொக்கம்"
+            "rc_statement" -> if (isEn) "R&C Full Statement" else "R&C முழு அறிக்கை"
+            "schedules" -> if (isEn) "Supporting Schedules" else "துணை அட்டவணைகள்"
+            "audit_checks" -> if (isEn) "Audit Verification Checks" else "தணிக்கை சோதனைகள்"
+            "posting_rules" -> if (isEn) "Posting Rules Table" else "விதிகள் மேலாண்மை"
             else -> "R&C Generator"
         }
     }

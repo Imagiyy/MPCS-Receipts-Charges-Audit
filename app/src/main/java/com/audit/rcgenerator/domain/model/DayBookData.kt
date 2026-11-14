@@ -19,6 +19,7 @@ data class HeadEntry(
 @Serializable
 data class DayBookCreditPart(
     val paisaVaravu: String = "0.00", // Direct income -> Receipts 1
+    val otherDirectIncomes: List<HeadEntry> = emptyList(), // Category A "Others" direct incomes -> Receipts 1
     val bankWithdrawalsContra: String = "0.00", // Part 1(d) Bank-1 debit
     val debtorReceipts: List<HeadEntry> = emptyList(), // Part 1(b) -> Receipts 4a, reduces debtor
     val creditorReceipts: List<HeadEntry> = emptyList() // Part 1(c) -> Receipts 4b, increases creditor
@@ -47,4 +48,5 @@ data class ManualRcLine(
 ) {
     fun amountBD(): BigDecimal = MoneyUtils.of(amount)
 }
+
 

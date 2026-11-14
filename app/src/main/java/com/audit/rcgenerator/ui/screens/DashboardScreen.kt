@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.audit.rcgenerator.domain.model.AppLanguage
@@ -49,42 +50,42 @@ fun DashboardScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // --- Society Header Card ---
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(14.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(14.dp)) {
                 Text(
                     text = if (isEn) projectData.profile.societyNameEn else projectData.profile.societyNameTa,
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontFamily = if (isEn) null else TamilFontFamily
                 )
                 Text(
                     text = if (isEn) projectData.profile.societyNameTa else projectData.profile.societyNameEn,
-                    fontSize = 12.5.sp,
+                    fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                     fontFamily = if (isEn) TamilFontFamily else null
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "${if (isEn) "Society Code" else "சங்க குறியீடு"}: ${projectData.profile.societyCode}",
+                        text = "${if (isEn) "Code" else "குறியீடு"}: ${projectData.profile.societyCode}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = if (isEn) null else TamilFontFamily
                     )
                     Text(
-                        text = "${if (isEn) "Audit Year" else "ஆண்டு"}: ${projectData.profile.financialYear}",
+                        text = "${if (isEn) "Year" else "ஆண்டு"}: ${projectData.profile.financialYear}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -100,23 +101,23 @@ fun DashboardScreen(
             colors = CardDefaults.cardColors(
                 containerColor = if (isBalanced) Color(0xFFE8F5E9) else Color(0xFFFFEBEE)
             ),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(14.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(
                         imageVector = if (isBalanced) Icons.Default.CheckCircle else Icons.Default.Warning,
                         contentDescription = null,
                         tint = if (isBalanced) BalanceGreen else ErrorRed,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(28.dp)
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
                             text = if (isBalanced) {
@@ -124,7 +125,7 @@ fun DashboardScreen(
                             } else {
                                 if (isEn) "R&C Equilibrium: UNBALANCED ✗" else "சமநிலை இல்லை (UNBALANCED)"
                             },
-                            fontSize = 14.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isBalanced) BalanceGreen else ErrorRed,
                             fontFamily = if (isEn) null else TamilFontFamily
@@ -135,7 +136,7 @@ fun DashboardScreen(
                             } else {
                                 "${if (isEn) "Difference" else "வித்தியாசம்"}: ₹ ${stmt?.balanceDifference ?: "0.00"}"
                             },
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = Color.DarkGray
                         )
@@ -147,7 +148,7 @@ fun DashboardScreen(
         // --- Grand Totals Cards (Receipts vs Payments) ---
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Receipts Total Card
             Card(
@@ -156,10 +157,10 @@ fun DashboardScreen(
                 shape = RoundedCornerShape(12.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(10.dp)) {
                     Text(
                         text = if (isEn) "TOTAL RECEIPTS" else "வரவுகள் (RECEIPTS)",
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                         fontFamily = if (isEn) null else TamilFontFamily
@@ -167,20 +168,20 @@ fun DashboardScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "₹ ${stmt?.totalReceiptsCurrent ?: "0.00"}",
-                        fontSize = 14.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${if (isEn) "Opening Bal" else "தொடக்க இருப்பு"}: ₹ ${stmt?.openingBalanceCurrent ?: "0.00"}",
-                        fontSize = 10.5.sp,
+                        text = "${if (isEn) "Opening" else "தொடக்க"}: ₹ ${stmt?.openingBalanceCurrent ?: "0.00"}",
+                        fontSize = 9.5.sp,
                         color = Color.Gray,
                         fontFamily = if (isEn) null else TamilFontFamily
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     Text(
                         text = "${if (isEn) "Total" else "மொத்தம்"}: ₹ ${stmt?.grandTotalReceiptsCurrent ?: "0.00"}",
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = BalanceGreen
                     )
@@ -194,10 +195,10 @@ fun DashboardScreen(
                 shape = RoundedCornerShape(12.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(10.dp)) {
                     Text(
                         text = if (isEn) "TOTAL PAYMENTS" else "செலவுகள் (PAYMENTS)",
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                         fontFamily = if (isEn) null else TamilFontFamily
@@ -205,20 +206,20 @@ fun DashboardScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "₹ ${stmt?.totalPaymentsCurrent ?: "0.00"}",
-                        fontSize = 14.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${if (isEn) "Closing Bal" else "இறுதி இருப்பு"}: ₹ ${stmt?.closingBalanceCurrent ?: "0.00"}",
-                        fontSize = 10.5.sp,
+                        text = "${if (isEn) "Closing" else "இறுதி"}: ₹ ${stmt?.closingBalanceCurrent ?: "0.00"}",
+                        fontSize = 9.5.sp,
                         color = Color.Gray,
                         fontFamily = if (isEn) null else TamilFontFamily
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     Text(
                         text = "${if (isEn) "Total" else "மொத்தம்"}: ₹ ${stmt?.grandTotalPaymentsCurrent ?: "0.00"}",
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = BalanceGreen
                     )
@@ -235,14 +236,14 @@ fun DashboardScreen(
             shape = RoundedCornerShape(12.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isEn) "Cash & Bank Balance Tie-Out" else "ரொக்க & வங்கி ஒப்புரவு (Cash & Bank Tie-out)",
+                        text = if (isEn) "Cash & Bank Balance Tie-Out" else "ரொக்க & வங்கி ஒப்புரவு (Tie-out)",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = if (isEn) null else TamilFontFamily
@@ -261,12 +262,12 @@ fun DashboardScreen(
                 ) {
                     Text(
                         text = "${if (isEn) "Cash" else "கைரொக்கம்"}: ₹ ${MoneyUtils.format(tieOut?.cashInHandClosing)} | ${if (isEn) "Bank" else "வங்கி"}: ₹ ${MoneyUtils.format(tieOut?.bankPassBookClosing)}",
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         color = Color.DarkGray
                     )
                     Text(
                         text = "${if (isEn) "Diff" else "வித்தியாசம்"}: ₹ ${MoneyUtils.format(tieOut?.unreconciledDifference)}",
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isTiedOut) BalanceGreen else ErrorRed
                     )
@@ -291,13 +292,13 @@ fun DashboardScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
                     Text(
-                        text = if (isEn) "Automated Audit Checks (Rules 1-10)" else "தானியங்கி தணிக்கை சோதனைகள் (Audit Checks)",
+                        text = if (isEn) "Automated Audit Checks (Rules 1-10)" else "தானியங்கி தணிக்கை சோதனைகள் (Checks)",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = if (isEn) null else TamilFontFamily
@@ -305,8 +306,8 @@ fun DashboardScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (isEn) "$passCount Passed  |  $warnCount Warnings  |  $failCount Failed"
-                        else "$passCount சரி  |  $warnCount கவனம்  |  $failCount தவறு (மொத்தம் 10 விதிகள்)",
-                        fontSize = 11.5.sp,
+                        else "$passCount சரி  |  $warnCount கவனம்  |  $failCount தவறு",
+                        fontSize = 11.sp,
                         color = Color.DarkGray,
                         fontFamily = if (isEn) null else TamilFontFamily
                     )
@@ -358,40 +359,41 @@ fun DashboardScreen(
         // --- Quick Navigation Section ---
         Text(
             text = if (isEn) "Audit Data Modules" else "தரவு உள்ளீடு மற்றும் அறிக்கைகள் (Modules)",
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
             fontFamily = if (isEn) null else TamilFontFamily
         )
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NavShortcutCard(if (isEn) "Society Setup" else "சங்க விவரம்", "Society Setup", Icons.Default.AccountBalance, Modifier.weight(1f)) { onNavigateTo("society_setup") }
-            NavShortcutCard(if (isEn) "Milk Data" else "பால் வரவு", "Milk Data", Icons.Default.LocalDrink, Modifier.weight(1f)) { onNavigateTo("milk_data") }
+            NavShortcutCard(if (isEn) "Society Setup" else "சங்க விவரம்", if (isEn) "Profile Details" else "Society Setup", Icons.Default.AccountBalance, isEn, Modifier.weight(1f)) { onNavigateTo("society_setup") }
+            NavShortcutCard(if (isEn) "Milk Data" else "பால் வரவு", if (isEn) "Milk Purchase & Sales" else "Milk Data", Icons.Default.LocalDrink, isEn, Modifier.weight(1f)) { onNavigateTo("milk_data") }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NavShortcutCard(if (isEn) "Day Book Credit" else "நாள் குறிப்பேடு வரவு", "Day Book Credit", Icons.Default.AddCircleOutline, Modifier.weight(1f)) { onNavigateTo("day_book_credit") }
-            NavShortcutCard(if (isEn) "Day Book Debit" else "நாள் குறிப்பேடு செலவு", "Day Book Debit", Icons.Default.RemoveCircleOutline, Modifier.weight(1f)) { onNavigateTo("day_book_debit") }
+            NavShortcutCard(if (isEn) "Day Book Credit" else "நாள் குறிப்பேடு வரவு", if (isEn) "Incomes & Debtors" else "Day Book Credit", Icons.Default.AddCircleOutline, isEn, Modifier.weight(1f)) { onNavigateTo("day_book_credit") }
+            NavShortcutCard(if (isEn) "Day Book Debit" else "நாள் குறிப்பேடு செலவு", if (isEn) "Expenses & Creditors" else "Day Book Debit", Icons.Default.RemoveCircleOutline, isEn, Modifier.weight(1f)) { onNavigateTo("day_book_debit") }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NavShortcutCard(if (isEn) "Union Account" else "ஒன்றியக் கணக்கு", "Union Account", Icons.Default.Business, Modifier.weight(1f)) { onNavigateTo("union_account") }
-            NavShortcutCard(if (isEn) "Bank & Cash" else "வங்கி & ரொக்கம்", "Bank & Cash", Icons.Default.AccountBalanceWallet, Modifier.weight(1f)) { onNavigateTo("bank_tie_out") }
+            NavShortcutCard(if (isEn) "Union Account" else "ஒன்றியக் கணக்கு", if (isEn) "Gross, Deds & Bank" else "Union Account", Icons.Default.Business, isEn, Modifier.weight(1f)) { onNavigateTo("union_account") }
+            NavShortcutCard(if (isEn) "Bank & Cash" else "வங்கி & ரொக்கம்", if (isEn) "Passbook & Cash Book" else "Bank & Cash", Icons.Default.AccountBalanceWallet, isEn, Modifier.weight(1f)) { onNavigateTo("bank_tie_out") }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NavShortcutCard(if (isEn) "R&C Statement" else "R&C அறிக்கை", "Full Statement", Icons.Default.Description, Modifier.weight(1f)) { onNavigateTo("rc_statement") }
-            NavShortcutCard(if (isEn) "Schedules" else "துணை அட்டவணை", "Schedules", Icons.AutoMirrored.Filled.ViewList, Modifier.weight(1f)) { onNavigateTo("schedules") }
+            NavShortcutCard(if (isEn) "R&C Statement" else "R&C அறிக்கை", if (isEn) "Full Audit Statement" else "Full Statement", Icons.Default.Description, isEn, Modifier.weight(1f)) { onNavigateTo("rc_statement") }
+            NavShortcutCard(if (isEn) "Schedules" else "துணை அட்டவணை", if (isEn) "Schedules 1 to 9" else "Schedules", Icons.AutoMirrored.Filled.ViewList, isEn, Modifier.weight(1f)) { onNavigateTo("schedules") }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NavShortcutCard(if (isEn) "Audit Checks" else "தணிக்கை சோதனைகள்", "Audit Checks", Icons.Default.Verified, Modifier.weight(1f)) { onNavigateTo("audit_checks") }
-            NavShortcutCard(if (isEn) "Posting Rules" else "விதிகள் மேலாண்மை", "Posting Rules", Icons.Default.Settings, Modifier.weight(1f)) { onNavigateTo("posting_rules") }
+            NavShortcutCard(if (isEn) "Audit Checks" else "தணிக்கை சோதனைகள்", if (isEn) "10 Rules Verification" else "Audit Checks", Icons.Default.Verified, isEn, Modifier.weight(1f)) { onNavigateTo("audit_checks") }
+            NavShortcutCard(if (isEn) "Posting Rules" else "விதிகள் மேலாண்மை", if (isEn) "Ledger Mapping Rules" else "Posting Rules", Icons.Default.Settings, isEn, Modifier.weight(1f)) { onNavigateTo("posting_rules") }
         }
     }
 }
 
 @Composable
 fun NavShortcutCard(
-    titleTa: String,
-    titleEn: String,
+    primaryTitle: String,
+    secondaryTitle: String,
     icon: ImageVector,
+    isEn: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -405,26 +407,33 @@ fun NavShortcutCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = titleTa,
+                text = primaryTitle,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = TamilFontFamily
+                fontFamily = if (isEn) null else TamilFontFamily,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = titleEn,
+                text = secondaryTitle,
                 fontSize = 9.sp,
-                color = Color.Gray
+                color = Color.Gray,
+                fontFamily = if (isEn) null else TamilFontFamily,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

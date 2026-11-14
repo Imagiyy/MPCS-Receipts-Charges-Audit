@@ -77,23 +77,29 @@ object SampleData {
     }
 
     fun getTPD728UnionAccountData(): UnionAccountData {
+        val standardDeds = listOf(
+            UnionDeductionItem("UD1", "Cattle Feed", "மாட்டுத் தீவனம்", "139419.36", DeductionClass.A_GOODS, resoldToMembersAtCost = true),
+            UnionDeductionItem("UD2", "By-Product", "உப பொருட்கள்", "38487.48", DeductionClass.A_GOODS, resoldToMembersAtCost = true),
+            UnionDeductionItem("UD3", "Advance", "முன்பணம் கழிவு", "50000.00", DeductionClass.C_ADVANCE),
+            UnionDeductionItem("UD4", "TDS Q", "வருமான வரி பிடித்தம் TDS", "35860.00", DeductionClass.D_TAX),
+            UnionDeductionItem("UD5", "Vetfen 600 Medicine", "கால்நடை மருந்து Vetfen 600", "4500.00", DeductionClass.A_GOODS),
+            UnionDeductionItem("UD6", "NLM Insurance", "NLM காப்பீடு", "8200.00", DeductionClass.B_RECOVERIES),
+            UnionDeductionItem("UD7", "Ex Gratia", "கருணைத் தொகை", "12000.00", DeductionClass.B_RECOVERIES),
+            UnionDeductionItem("UD8", "Kalaignar Fund", "கலைஞர் நிதி", "5000.00", DeductionClass.B_RECOVERIES),
+            UnionDeductionItem("UD9", "Flag Day", "கொடி நாள் நிதி", "2500.00", DeductionClass.B_RECOVERIES),
+            UnionDeductionItem("UD10", "Mineral Mixture", "தாது உப்பு கலவை", "6800.00", DeductionClass.A_GOODS),
+            UnionDeductionItem("UD11", "MPCS Incentive", "ஊக்கத்தொகை வரவு", "15000.00", DeductionClass.E_UNCLASSIFIED, isAddition = true),
+            UnionDeductionItem("UD12", "Semen FSS", "விந்து உறை / தீவன விதை", "3200.00", DeductionClass.A_GOODS),
+            UnionDeductionItem("UD13", "N2 (Liquid Nitrogen)", "திரவ நைட்ரஜன் N2", "1800.00", DeductionClass.E_UNCLASSIFIED)
+        )
         return UnionAccountData(
+            prevGross = "145000.00",
+            currGross = "35860000.00",
+            currDeductions = standardDeds,
+            closingGrossDue = "212233.16",
+            actualBankReceived = "35500000.00",
             openingReceivable = "145000.00",
-            deductions = listOf(
-                UnionDeductionItem("UD1", "Cattle Feed", "மாட்டுத் தீவனம்", "139419.36", DeductionClass.A_GOODS, resoldToMembersAtCost = true),
-                UnionDeductionItem("UD2", "By-Product", "உப பொருட்கள்", "38487.48", DeductionClass.A_GOODS, resoldToMembersAtCost = true),
-                UnionDeductionItem("UD3", "Advance", "முன்பணம் கழிவு", "50000.00", DeductionClass.C_ADVANCE),
-                UnionDeductionItem("UD4", "TDS Q", "வருமான வரி பிடித்தம் TDS", "35860.00", DeductionClass.D_TAX),
-                UnionDeductionItem("UD5", "Vetfen 600 Medicine", "கால்நடை மருந்து Vetfen 600", "4500.00", DeductionClass.A_GOODS),
-                UnionDeductionItem("UD6", "NLM Insurance", "NLM காப்பீடு", "8200.00", DeductionClass.B_RECOVERIES),
-                UnionDeductionItem("UD7", "Ex Gratia", "கருணைத் தொகை", "12000.00", DeductionClass.B_RECOVERIES),
-                UnionDeductionItem("UD8", "Kalaignar Fund", "கலைஞர் நிதி", "5000.00", DeductionClass.B_RECOVERIES),
-                UnionDeductionItem("UD9", "Flag Day", "கொடி நாள் நிதி", "2500.00", DeductionClass.B_RECOVERIES),
-                UnionDeductionItem("UD10", "Mineral Mixture", "தாது உப்பு கலவை", "6800.00", DeductionClass.A_GOODS),
-                UnionDeductionItem("UD11", "MPCS Incentive", "ஊக்கத்தொகை வரவு", "15000.00", DeductionClass.E_UNCLASSIFIED, isAddition = true),
-                UnionDeductionItem("UD12", "Semen FSS", "விந்து உறை / தீவன விதை", "3200.00", DeductionClass.A_GOODS),
-                UnionDeductionItem("UD13", "N2 (Liquid Nitrogen)", "திரவ நைட்ரஜன் N2", "1800.00", DeductionClass.E_UNCLASSIFIED)
-            ),
+            deductions = standardDeds,
             paymentsReceived = "35500000.00"
         )
     }

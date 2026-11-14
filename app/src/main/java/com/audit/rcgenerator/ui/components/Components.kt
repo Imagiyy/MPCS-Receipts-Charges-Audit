@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.audit.rcgenerator.domain.model.AuditStatus
 import com.audit.rcgenerator.ui.theme.BalanceGreen
+import com.audit.rcgenerator.ui.theme.CooperativePrimary
 import com.audit.rcgenerator.ui.theme.ErrorRed
 import com.audit.rcgenerator.ui.theme.TamilFontFamily
 import com.audit.rcgenerator.ui.theme.WarningAmber
@@ -125,19 +126,59 @@ fun StatusBadge(status: AuditStatus, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SectionHeader(titleTa: String, titleEn: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.padding(vertical = 8.dp)) {
+fun SectionHeader(
+    titleTa: String,
+    titleEn: String,
+    isEn: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+    ) {
         Text(
-            text = titleTa,
-            fontSize = 16.sp,
+            text = if (isEn) titleEn else titleTa,
+            fontSize = 15.5.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
-            fontFamily = TamilFontFamily
+            fontFamily = if (isEn) null else TamilFontFamily,
+            softWrap = true
         )
         Text(
-            text = titleEn,
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = if (isEn) titleTa else titleEn,
+            fontSize = 11.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontFamily = if (isEn) TamilFontFamily else null,
+            softWrap = true
+        )
+    }
+}
+
+@Composable
+fun SectionSaveButton(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(8.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = CooperativePrimary,
+            contentColor = Color.White
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+    ) {
+        Text(
+            text = title,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = TamilFontFamily
         )
     }
 }

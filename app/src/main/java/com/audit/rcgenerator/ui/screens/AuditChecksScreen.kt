@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.audit.rcgenerator.domain.model.AppLanguage
 import com.audit.rcgenerator.domain.model.AuditObservation
 import com.audit.rcgenerator.ui.components.SectionHeader
 import com.audit.rcgenerator.ui.components.StatusBadge
@@ -30,6 +31,8 @@ fun AuditChecksScreen(
 ) {
     val validation by viewModel.validationSummary.collectAsState()
     val projectData by viewModel.projectData.collectAsState()
+    val appLanguage by viewModel.appLanguage.collectAsState()
+    val isEn = appLanguage == AppLanguage.ENGLISH
     val observations = projectData.observations
 
     var showAddObsDialog by remember { mutableStateOf(false) }
@@ -49,7 +52,8 @@ fun AuditChecksScreen(
     ) {
         SectionHeader(
             titleTa = "தானியங்கி தணிக்கை சோதனைகள் (Audit Check Report)",
-            titleEn = "Automated verification against Rules 1 to 10 and YoY variance threshold"
+            titleEn = "Automated verification against Rules 1 to 10 and YoY variance threshold",
+            isEn = isEn
         )
 
         // Rules 1 to 10
@@ -99,13 +103,13 @@ fun AuditChecksScreen(
         }
 
         // Year-on-Year Variance Section
-        Divider(modifier = Modifier.padding(vertical = 4.dp))
+        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
         Text(
-            text = "ஆண்டு வாரியான மாறுபாடு பகுப்பாய்வு (YoY Variance > 25% Flagged)",
+            text = if (isEn) "Year-on-Year Variance Analysis (YoY > 25% Flagged)" else "ஆண்டு வாரியான மாறுபாடு பகுப்பாய்வு (YoY Variance > 25% Flagged)",
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
-            fontFamily = TamilFontFamily
+            fontFamily = if (isEn) null else TamilFontFamily
         )
 
         val yoyList = validation?.yoyVariances ?: emptyList()
@@ -146,7 +150,7 @@ fun AuditChecksScreen(
         }
 
         // Audit Observations Section
-        Divider(modifier = Modifier.padding(vertical = 4.dp))
+        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

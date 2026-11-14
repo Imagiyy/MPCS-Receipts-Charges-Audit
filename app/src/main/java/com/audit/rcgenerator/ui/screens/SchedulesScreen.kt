@@ -1,20 +1,31 @@
 package com.audit.rcgenerator.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.audit.rcgenerator.domain.model.AppLanguage
+import com.audit.rcgenerator.domain.model.ItemizedScheduleReport
+import com.audit.rcgenerator.domain.model.MoneyUtils
 import com.audit.rcgenerator.domain.model.ScheduleReport
 import com.audit.rcgenerator.ui.components.SectionHeader
+import com.audit.rcgenerator.ui.theme.BalanceGreen
+import com.audit.rcgenerator.ui.theme.CooperativePrimary
 import com.audit.rcgenerator.ui.theme.TamilFontFamily
 import com.audit.rcgenerator.ui.viewmodel.AuditViewModel
 
@@ -24,49 +35,122 @@ fun SchedulesScreen(
     modifier: Modifier = Modifier
 ) {
     val calcResult by viewModel.calculationResult.collectAsState()
+    val appLanguage by viewModel.appLanguage.collectAsState()
+    val isEn = appLanguage == AppLanguage.ENGLISH
     val scrollState = rememberScrollState()
 
-    var selectedTab by remember { mutableStateOf(0) } // 0 = Debtors, 1 = Creditors
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var isTableView by remember { mutableStateOf(false) } // false = Portrait Card View, true = Full Schedule Table
+
+    val tabs = listOf(
+        if (isEn) "Sch 5: Debtors" else "அட்டவணை 5: கடனாளிகள்",
+        if (isEn) "Sch 6: Creditors" else "அட்டவணை 6: கடனீந்தோர்",
+        if (isEn) "Sch 1: Misc Income" else "அட்டவணை 1: இதர வரவுகள்",
+        if (isEn) "Sch 8: Trade Exp" else "அட்டவணை 8: வியாபாரச் செலவு",
+        if (isEn) "Sch 9: E&C Exp" else "அட்டவணை 9: நிர்வாகச் செலவு"
+    )
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SectionHeader(
             titleTa = "துணை அட்டவணைகள் (Supporting Schedules)",
-            titleEn = "Roll-forward balances for Sundry Debtors & Sundry Creditors"
+            titleEn = "Itemized schedules for Debtors, Creditors, Misc Income, Trade & E&C Expenses",
+            isEn = isEn
         )
 
-        TabRow(
+        // View Mode Switcher (Portrait Cards vs Full Table)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFFEEEEEE), RoundedCornerShape(8.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Button(
+                onClick = { isTableView = false },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (!isTableView) CooperativePrimary else Color.Transparent,
+                    contentColor = if (!isTableView) Color.White else Color.DarkGray
+                ),
+                shape = RoundedCornerShape(6.dp),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 6.dp)
+            ) {
+                Icon(Icons.Default.ViewAgenda, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (isEn) "📱 Portrait View" else "📱 கார்டு பார்வை",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = if (isEn) null else TamilFontFamily,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            Button(
+                onClick = { isTableView = true },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isTableView) CooperativePrimary else Color.Transparent,
+                    contentColor = if (isTableView) Color.White else Color.DarkGray
+                ),
+                shape = RoundedCornerShape(6.dp),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(vertical = 6.dp)
+            ) {
+                Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (isEn) "📊 Full Table" else "📊 முழு அட்டவணை",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = if (isEn) null else TamilFontFamily,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+
+        SecondaryScrollableTabRow(
             selectedTabIndex = selectedTab,
+            edgePadding = 0.dp,
             containerColor = Color.White,
             contentColor = MaterialTheme.colorScheme.primary
         ) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                text = { Text("அட்டவணை 5: கடனாளிகள் (Debtors)", fontFamily = TamilFontFamily, fontWeight = FontWeight.Bold) }
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                text = { Text("அட்டவணை 6: கடனீந்தோர் (Creditors)", fontFamily = TamilFontFamily, fontWeight = FontWeight.Bold) }
-            )
+            tabs.forEachIndexed { index, label ->
+                Tab(
+                    selected = selectedTab == index,
+                    onClick = { selectedTab = index },
+                    text = {
+                        Text(
+                            text = label,
+                            fontFamily = if (isEn) null else TamilFontFamily,
+                            fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                )
+            }
         }
 
-        val schedule = if (selectedTab == 0) calcResult?.debtorsSchedule else calcResult?.creditorsSchedule
-
-        if (schedule != null) {
-            ScheduleCard(schedule = schedule)
+        when (selectedTab) {
+            0 -> calcResult?.debtorsSchedule?.let { ScheduleCard(schedule = it, isEn = isEn, isTableView = isTableView) }
+            1 -> calcResult?.creditorsSchedule?.let { ScheduleCard(schedule = it, isEn = isEn, isTableView = isTableView) }
+            2 -> calcResult?.miscIncomeSchedule?.let { ItemizedScheduleCard(schedule = it, isEn = isEn) }
+            3 -> calcResult?.tradeExpensesSchedule?.let { ItemizedScheduleCard(schedule = it, isEn = isEn) }
+            4 -> calcResult?.ecExpensesSchedule?.let { ItemizedScheduleCard(schedule = it, isEn = isEn) }
         }
     }
 }
 
 @Composable
-fun ScheduleCard(schedule: ScheduleReport) {
+fun ScheduleCard(schedule: ScheduleReport, isEn: Boolean, isTableView: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -75,20 +159,237 @@ fun ScheduleCard(schedule: ScheduleReport) {
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = "${schedule.scheduleNumber}: ${schedule.titleTa}",
-                fontSize = 13.5.sp,
+                text = "${schedule.scheduleNumber}: ${if (isEn) schedule.titleEn else schedule.titleTa}",
+                fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
-                fontFamily = TamilFontFamily
+                fontFamily = if (isEn) null else TamilFontFamily
             )
             Text(
-                text = schedule.titleEn,
-                fontSize = 10.sp,
+                text = if (isEn) schedule.titleTa else schedule.titleEn,
+                fontSize = 10.5.sp,
                 color = Color.Gray,
+                fontFamily = if (isEn) TamilFontFamily else null,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            // Table Header
+            if (!isTableView) {
+                // ================= NATIVE PORTRAIT CARDS FOR EACH HEAD =================
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    schedule.rows.forEach { row ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFAFAFA)),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = if (isEn) row.nameEn else row.nameTa,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = if (isEn) null else TamilFontFamily
+                                        )
+                                        Text(
+                                            text = if (isEn) row.nameTa else row.nameEn,
+                                            fontSize = 10.sp,
+                                            color = Color.Gray,
+                                            fontFamily = if (isEn) TamilFontFamily else null
+                                        )
+                                    }
+                                    Surface(
+                                        color = Color(0xFFE8F5E9),
+                                        shape = RoundedCornerShape(4.dp)
+                                    ) {
+                                        Text(
+                                            text = if (row.isDebtor) (if (isEn) "Debtor" else "வரவேண்டியது") else (if (isEn) "Creditor" else "கொடுபட வேண்டியது"),
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = BalanceGreen,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+
+                                HorizontalDivider(color = Color(0xFFEEEEEE))
+
+                                // 2x2 Grid of Balances
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(if (isEn) "Opening Bal" else "தொடக்க இருப்பு", fontSize = 9.5.sp, color = Color.Gray, fontFamily = if (isEn) null else TamilFontFamily)
+                                        Text("₹ ${row.openingBalance}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(if (isEn) "Additions (+)" else "அதிகரிப்பு (+)", fontSize = 9.5.sp, color = Color.Gray, fontFamily = if (isEn) null else TamilFontFamily)
+                                        Text("₹ ${row.additions}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(if (isEn) "Collections / Paid (−)" else "வசூல் / குறைவு (−)", fontSize = 9.5.sp, color = Color.Gray, fontFamily = if (isEn) null else TamilFontFamily)
+                                        Text("₹ ${row.deductions}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(if (isEn) "Closing Bal" else "இறுதி இருப்பு", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontFamily = if (isEn) null else TamilFontFamily)
+                                        Text("₹ ${row.closingBalance}", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = BalanceGreen)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Total Card for Portrait View
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFF9FBE7)),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = if (isEn) "Schedule Summary Totals:" else "அட்டவணை கூட்டுத் தொகைகள்:",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontFamily = if (isEn) null else TamilFontFamily
+                            )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(if (isEn) "Total Opening:" else "மொத்த தொடக்க இருப்பு:", fontSize = 11.5.sp)
+                                Text("₹ ${schedule.totalOpening}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(if (isEn) "Total Additions:" else "மொத்த அதிகரிப்பு:", fontSize = 11.5.sp)
+                                Text("₹ ${schedule.totalAdditions}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(if (isEn) "Total Collections/Payments:" else "மொத்த வசூல் / வழங்கல்:", fontSize = 11.5.sp)
+                                Text("₹ ${schedule.totalDeductions}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                            HorizontalDivider()
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(
+                                    text = if (isEn) "Total Closing Balance:" else "மொத்த இறுதி இருப்பு:",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text("₹ ${schedule.totalClosing}", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = BalanceGreen)
+                            }
+                        }
+                    }
+                }
+            } else {
+                // ================= FULL SCHEDULE TABLE WITH HORIZONTAL SCROLL =================
+                val headWidth = 180.dp
+                val openWidth = 110.dp
+                val addWidth = 110.dp
+                val dedWidth = 110.dp
+                val closeWidth = 115.dp
+                val totalTableWidth = headWidth + openWidth + addWidth + dedWidth + closeWidth // 625.dp
+
+                Text(
+                    text = if (isEn) "↔ Swipe horizontally to view all columns" else "↔ முழு அட்டவணையை காண பக்கவாட்டில் நகர்த்தவும்",
+                    fontSize = 10.5.sp,
+                    color = Color.Gray,
+                    fontFamily = if (isEn) null else TamilFontFamily,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+
+                val horizontalScroll = rememberScrollState()
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(horizontalScroll)
+                ) {
+                    Column(modifier = Modifier.width(totalTableWidth)) {
+                        // Header
+                        Row(
+                            modifier = Modifier
+                                .width(totalTableWidth)
+                                .background(Color(0xFFE8F5E9), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(if (isEn) "Account Head" else "கணக்கு தலைப்பு", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(headWidth), fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Text(if (isEn) "Opening (₹)" else "தொடக்க இருப்பு (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(openWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Text(if (isEn) "Additions (₹)" else "அதிகரிப்பு (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(addWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Text(if (isEn) "Collections (₹)" else "வசூல் / குறைவு (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(dedWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Text(if (isEn) "Closing (₹)" else "இறுதி இருப்பு (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(closeWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
+
+                        HorizontalDivider()
+
+                        schedule.rows.forEach { row ->
+                            Row(
+                                modifier = Modifier
+                                    .width(totalTableWidth)
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.width(headWidth)) {
+                                    Text(if (isEn) row.nameEn else row.nameTa, fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = if (isEn) null else TamilFontFamily)
+                                    Text(if (isEn) row.nameTa else row.nameEn, fontSize = 9.sp, color = Color.Gray, fontFamily = if (isEn) TamilFontFamily else null)
+                                }
+                                Text(row.openingBalance, fontSize = 10.5.sp, modifier = Modifier.width(openWidth), textAlign = TextAlign.End)
+                                Text(row.additions, fontSize = 10.5.sp, modifier = Modifier.width(addWidth), textAlign = TextAlign.End)
+                                Text(row.deductions, fontSize = 10.5.sp, modifier = Modifier.width(dedWidth), textAlign = TextAlign.End)
+                                Text(row.closingBalance, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(closeWidth), textAlign = TextAlign.End, color = BalanceGreen)
+                            }
+                            HorizontalDivider(color = Color(0xFFEEEEEE))
+                        }
+
+                        // Summary Totals
+                        Row(
+                            modifier = Modifier
+                                .width(totalTableWidth)
+                                .background(Color(0xFFF9FBE7), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(if (isEn) "Total:" else "மொத்தம்:", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(headWidth), fontFamily = if (isEn) null else TamilFontFamily)
+                            Text(schedule.totalOpening, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(openWidth), textAlign = TextAlign.End)
+                            Text(schedule.totalAdditions, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(addWidth), textAlign = TextAlign.End)
+                            Text(schedule.totalDeductions, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(dedWidth), textAlign = TextAlign.End)
+                            Text(schedule.totalClosing, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(closeWidth), textAlign = TextAlign.End)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ItemizedScheduleCard(schedule: ItemizedScheduleReport, isEn: Boolean) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                text = "${schedule.scheduleNumber}: ${if (isEn) schedule.titleEn else schedule.titleTa}",
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                fontFamily = if (isEn) null else TamilFontFamily
+            )
+            Text(
+                text = if (isEn) schedule.titleTa else schedule.titleEn,
+                fontSize = 10.5.sp,
+                color = Color.Gray,
+                fontFamily = if (isEn) TamilFontFamily else null,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            // Table Header natively fitted to Portrait screen width
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -96,35 +397,37 @@ fun ScheduleCard(schedule: ScheduleReport) {
                     .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("கணக்கு தலைப்பு", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.3f), fontFamily = TamilFontFamily)
-                Text("தொடக்க இருப்பு", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), fontFamily = TamilFontFamily)
-                Text("நடப்பு அதிகரிப்பு", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), fontFamily = TamilFontFamily)
-                Text("வசூல் / வழங்கல்", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), fontFamily = TamilFontFamily)
-                Text("இறுதி இருப்பு", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), fontFamily = TamilFontFamily)
+                Text(if (isEn) "S.No" else "வ.எண்", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(38.dp), fontFamily = if (isEn) null else TamilFontFamily)
+                Text(if (isEn) "Particulars (Account Head)" else "விவரம் (கணக்கு தலைப்பு)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), fontFamily = if (isEn) null else TamilFontFamily)
+                Text(if (isEn) "Amount (₹)" else "தொகை (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(110.dp), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily)
             }
 
-            Divider()
+            HorizontalDivider()
 
-            schedule.rows.forEach { row ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1.3f)) {
-                        Text(row.nameTa, fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = TamilFontFamily)
-                        Text(row.nameEn, fontSize = 9.sp, color = Color.Gray)
-                    }
-                    Text(row.openingBalance, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                    Text(row.additions, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                    Text(row.deductions, fontSize = 10.sp, modifier = Modifier.weight(1f))
-                    Text(row.closingBalance, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (schedule.rows.isEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    Text(if (isEn) "No line items entered." else "இனங்கள் எதுவும் பதிவு செய்யப்படவில்லை.", fontSize = 11.5.sp, color = Color.Gray, fontFamily = if (isEn) null else TamilFontFamily)
                 }
-                Divider(color = Color(0xFFEEEEEE))
+            } else {
+                schedule.rows.forEach { row ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(row.sNo, fontSize = 10.5.sp, modifier = Modifier.width(38.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(if (isEn) row.nameEn else row.nameTa, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, fontFamily = if (isEn) null else TamilFontFamily)
+                            Text(if (isEn) row.nameTa else row.nameEn, fontSize = 9.sp, color = Color.Gray, fontFamily = if (isEn) TamilFontFamily else null)
+                        }
+                        Text(row.amount, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(110.dp), textAlign = TextAlign.End)
+                    }
+                    HorizontalDivider(color = Color(0xFFEEEEEE))
+                }
             }
 
-            // Total Row
+            // Total
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -132,13 +435,9 @@ fun ScheduleCard(schedule: ScheduleReport) {
                     .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("மொத்தம் (Total)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1.3f), fontFamily = TamilFontFamily)
-                Text(schedule.totalOpening, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text(schedule.totalAdditions, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text(schedule.totalDeductions, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text(schedule.totalClosing, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                Text(if (isEn) "Total Schedule Amount:" else "மொத்த அட்டவணைத் தொகை:", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), fontFamily = if (isEn) null else TamilFontFamily)
+                Text("₹ ${schedule.totalAmount}", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(120.dp), textAlign = TextAlign.End)
             }
         }
     }
 }
-

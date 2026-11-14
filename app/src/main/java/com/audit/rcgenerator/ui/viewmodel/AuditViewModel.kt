@@ -133,8 +133,28 @@ class AuditViewModel(private val repository: AuditRepository) : ViewModel() {
 
     fun updatePreviousYearData(prev: PreviousYearData) {
         val curr = projectData.value
-        repository.updateProjectData(curr.copy(previousYearData = prev))
+        // Bring closing balance entry from previous year data into opening balance of current year
+        val updatedBank = if (curr.bankData.totalOpeningBalanceBD().compareTo(java.math.BigDecimal.ZERO) == 0 ||
+            curr.bankData.bankOpeningBalance == curr.previousYearData.closingBalance) {
+            curr.bankData.copy(bankOpeningBalance = prev.closingBalance)
+        } else {
+            curr.bankData
+        }
+        repository.updateProjectData(curr.copy(previousYearData = prev, bankData = updatedBank))
         recalculate()
+    }
+
+    fun bringPreviousClosingIntoOpening() {
+        val curr = projectData.value
+        val prevClosing = curr.previousYearData.closingBalance
+        val updatedBank = curr.bankData.copy(bankOpeningBalance = prevClosing)
+        repository.updateProjectData(curr.copy(bankData = updatedBank))
+        recalculate()
+        _uiMessage.value = "✓ Brought Previous Year Closing (₹ $prevClosing) into Opening Balance"
+    }
+
+    fun showMessage(msg: String) {
+        _uiMessage.value = msg
     }
 
     fun addManualLine(line: ManualRcLine) {

@@ -4,8 +4,7 @@ import com.audit.rcgenerator.domain.engine.CalculationEngine
 import com.audit.rcgenerator.domain.engine.DefaultPostingRules
 import com.audit.rcgenerator.domain.engine.SampleData
 import com.audit.rcgenerator.domain.engine.ValidationEngine
-import com.audit.rcgenerator.domain.model.AuditStatus
-import com.audit.rcgenerator.domain.model.MoneyUtils
+import com.audit.rcgenerator.domain.model.*
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -109,5 +108,143 @@ class CalculationEngineTest {
         assertEquals(AuditStatus.PASS, rule4?.status)
         assertEquals(AuditStatus.PASS, rule5?.status)
         assertEquals(AuditStatus.PASS, rule6?.status)
+    }
+
+    @Test
+    fun testUnionAccountSectionsAndUserValidationExample() {
+        // User's exact validation specification:
+        // Section B: Prev_Gross = 60,000, Prev_Deductions = 8,000 -> Prev_Net = 52,000
+        // Section C: Curr_Gross = 48,00,000, Curr_Deductions = 2,00,000 -> Curr_Net = 46,00,000
+        // Section D: Closing_Gross_Due = 75,000, Closing_Deductions = 12,000 -> Closing_Net = 63,000
+        // Final: Expected_Bank_Receipt = 52,000 + 46,00,000 - 63,000 = 45,89,000
+
+        val unionData = UnionAccountData(
+            prevGross = "60000.00",
+            prevDeductions = listOf(
+                UnionDeductionItem("P1", "Cattle Feed", "மாட்டுத் தீவனம்", "8000.00")
+            ),
+            currGross = "4800000.00",
+            currDeductions = listOf(
+                UnionDeductionItem("C1", "TDS Q", "டி.டி.எஸ்", "200000.00")
+            ),
+            closingGrossDue = "75000.00",
+            closingDeductions = listOf(
+                UnionDeductionItem("CL1", "Pending Deductions", "நிலுவை பிடித்தம்", "12000.00")
+            ),
+            actualBankReceived = "4589000.00"
+        )
+
+        // Section B
+        assertEquals(BigDecimal("52000.00"), unionData.prevNetBD())
+
+        // Section C
+        assertEquals(BigDecimal("4600000.00"), unionData.currNetBD())
+
+        // Section D
+        assertEquals(BigDecimal("63000.00"), unionData.closingNetReceivableBD())
+
+        // Final Expected Bank Receipt
+        assertEquals(BigDecimal("4589000.00"), unionData.expectedBankReceiptBD())
+
+        // Variance
+        assertEquals(BigDecimal("0.00"), unionData.varianceBD())
+    }
+
+    @Test
+    fun testBankAccountDebitCreditFormula() {
+        // Formula: o/b + CREDIT - DEBIT = C/B
+        val bank = BankAccountData(
+            bankOpeningBalance = "10000.00",
+            unionBillReceivedIntoBank = "4589000.00",
+            bankInterestMiscIncome = "2500.00",
+            paymentReturn = "1500.00",
+            cashDepositedIntoBank = "50000.00",
+            otherCredits = listOf(HeadEntry("CR1", "Other Credit", "இதர வரவு", "1000.00")),
+            bankWithdrawals = "30000.00",
+            bankCommissionExpenses = "500.00",
+            otherDebits = listOf(HeadEntry("DB1", "Other Debit", "இதர பற்று", "200.00")),
+            bankClosingBalancePassBook = "4613300.00"
+        )
+
+        // Total Credit = 4589000 + 2500 + 1500 + 50000 + 1000 = 4644000.00
+        assertEquals(BigDecimal("4644000.00"), bank.totalBankCreditsBD())
+
+        // Total Debit = 30000 + 500 + 200 = 30700.00
+        assertEquals(BigDecimal("30700.00"), bank.totalBankDebitsBD())
+
+        // C/B = 10000 + 4644000 - 30700 = 4623300.00
+        assertEquals(BigDecimal("4623300.00"), bank.calculatedBankClosingBD())
+    }
+
+    @Test
+    fun testAdditionalSchedulesGenerated() {
+        val engine = CalculationEngine()
+        val profile = SampleData.getTPD728Profile()
+        val prevYear = SampleData.getTPD728PreviousYearData()
+        val milk = SampleData.getTPD728MilkData()
+        val union = SampleData.getTPD728UnionAccountData()
+        val dayBookCredit = SampleData.getTPD728DayBookCredit()
+        val dayBookDebit = SampleData.getTPD728DayBookDebit()
+        val bank = SampleData.getTPD728BankAccountData()
+        val manualLines = SampleData.getTPD728ManualLines()
+        val debtorOpen = SampleData.getTPD728DebtorOpeningHeads()
+        val creditorOpen = SampleData.getTPD728CreditorOpeningHeads()
+
+        val result = engine.calculate(
+            profile = profile,
+            milkData = milk,
+            dayBookCredit = dayBookCredit,
+            dayBookDebit = dayBookDebit,
+            unionData = union,
+            bankData = bank,
+            manualLines = manualLines,
+            previousYearData = prevYear,
+            debtorOpeningHeads = debtorOpen,
+            creditorOpeningHeads = creditorOpen
+        )
+
+        // Schedule 1: Misc Income
+        assertNotNull(result.miscIncomeSchedule)
+        assertEquals("Schedule 1", result.miscIncomeSchedule.scheduleNumber)
+        assertEquals(result.statement.receiptsLines.find { it.sNo == "1" }?.currentYearAmount, result.miscIncomeSchedule.totalAmount)
+
+        // Schedule 8: Trade Expenses
+        assertNotNull(result.tradeExpensesSchedule)
+        assertEquals("Schedule 8", result.tradeExpensesSchedule.scheduleNumber)
+        assertEquals(result.statement.paymentsLines.find { it.sNo == "1" }?.currentYearAmount, result.tradeExpensesSchedule.totalAmount)
+
+        // Schedule 9: E&C Expenses
+        assertNotNull(result.ecExpensesSchedule)
+        assertEquals("Schedule 9", result.ecExpensesSchedule.scheduleNumber)
+        assertEquals(result.statement.paymentsLines.find { it.sNo == "2" }?.currentYearAmount, result.ecExpensesSchedule.totalAmount)
+    }
+
+    @Test
+    fun testPreviousYearClosingRollForwardToCurrentOpening() {
+        val engine = CalculationEngine()
+        val prevYear = PreviousYearData(
+            closingBalance = "75420.00"
+        )
+        val emptyBank = BankAccountData(
+            bankOpeningBalance = "0.00",
+            cashInHandOpening = "0.00"
+        )
+
+        val result = engine.calculate(
+            profile = SampleData.getTPD728Profile(),
+            milkData = MilkData(),
+            dayBookCredit = DayBookCreditPart(),
+            dayBookDebit = DayBookDebitPart(),
+            unionData = UnionAccountData(),
+            bankData = emptyBank,
+            manualLines = emptyList(),
+            previousYearData = prevYear,
+            debtorOpeningHeads = emptyList(),
+            creditorOpeningHeads = emptyList()
+        )
+
+        // Opening balance in current year statement must equal previous year closing balance
+        assertEquals("75,420.00", result.statement.openingBalanceCurrent, "Current opening balance must automatically roll forward from previous closing balance")
+        assertEquals(BigDecimal("75420.00"), result.statement.openingBalanceCurrentBD())
     }
 }

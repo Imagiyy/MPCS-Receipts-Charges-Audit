@@ -152,22 +152,15 @@ data class AuditProjectData(
                     bankCashDepositsContra = "0.00"
                 ),
                 unionData = UnionAccountData(
+                    prevGross = "0.00",
+                    prevDeductions = emptyList(),
+                    currGross = "0.00",
+                    currDeductions = UnionAccountData.defaultCurrentDeductions(),
+                    closingGrossDue = "0.00",
+                    closingDeductions = emptyList(),
+                    actualBankReceived = "0.00",
                     openingReceivable = "0.00",
-                    deductions = listOf(
-                        UnionDeductionItem("UD1", "Cattle Feed", "மாட்டுத் தீவனம்", "0.00", DeductionClass.A_GOODS, resoldToMembersAtCost = true),
-                        UnionDeductionItem("UD2", "By-Product", "உப பொருட்கள்", "0.00", DeductionClass.A_GOODS, resoldToMembersAtCost = true),
-                        UnionDeductionItem("UD3", "Advance", "முன்பணம் கழிவு", "0.00", DeductionClass.C_ADVANCE),
-                        UnionDeductionItem("UD4", "TDS Q", "வருமான வரி பிடித்தம் TDS", "0.00", DeductionClass.D_TAX),
-                        UnionDeductionItem("UD5", "Vetfen 600 Medicine", "கால்நடை மருந்து Vetfen 600", "0.00", DeductionClass.A_GOODS),
-                        UnionDeductionItem("UD6", "NLM Insurance", "NLM காப்பீடு", "0.00", DeductionClass.B_RECOVERIES),
-                        UnionDeductionItem("UD7", "Ex Gratia", "கருணைத் தொகை", "0.00", DeductionClass.B_RECOVERIES),
-                        UnionDeductionItem("UD8", "Kalaignar Fund", "கலைஞர் நிதி", "0.00", DeductionClass.B_RECOVERIES),
-                        UnionDeductionItem("UD9", "Flag Day", "கொடி நாள் நிதி", "0.00", DeductionClass.B_RECOVERIES),
-                        UnionDeductionItem("UD10", "Mineral Mixture", "தாது உப்பு கலவை", "0.00", DeductionClass.A_GOODS),
-                        UnionDeductionItem("UD11", "MPCS Incentive", "ஊக்கத்தொகை வரவு", "0.00", DeductionClass.E_UNCLASSIFIED, isAddition = true),
-                        UnionDeductionItem("UD12", "Semen FSS", "விந்து உறை / தீவன விதை", "0.00", DeductionClass.A_GOODS),
-                        UnionDeductionItem("UD13", "N2 (Liquid Nitrogen)", "திரவ நைட்ரஜன் N2", "0.00", DeductionClass.E_UNCLASSIFIED)
-                    ),
+                    deductions = UnionAccountData.defaultCurrentDeductions(),
                     paymentsReceived = "0.00"
                 ),
                 bankData = BankAccountData(),
@@ -356,6 +349,7 @@ class AuditRepository(private val context: Context) {
         val allCustomHeads = mutableListOf<HeadEntry>()
         allCustomHeads.addAll(d.debtorOpeningHeads.filter { it.isCustom })
         allCustomHeads.addAll(d.creditorOpeningHeads.filter { it.isCustom })
+        allCustomHeads.addAll(d.dayBookCredit.otherDirectIncomes.filter { it.isCustom })
         allCustomHeads.addAll(d.dayBookCredit.debtorReceipts.filter { it.isCustom })
         allCustomHeads.addAll(d.dayBookCredit.creditorReceipts.filter { it.isCustom })
         allCustomHeads.addAll(d.dayBookDebit.tradeExpenses.filter { it.isCustom })
