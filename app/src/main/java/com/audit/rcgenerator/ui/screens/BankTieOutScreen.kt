@@ -122,6 +122,7 @@ fun BankTieOutScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(scrollState)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -244,7 +245,7 @@ fun BankTieOutScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
                                 text = if (isEn) "Bank Credit Side (Money Inflow into Bank)" else "வங்கி வரவுப் பக்கம் (Bank Credit Side)",
                                 fontWeight = FontWeight.Bold,
@@ -358,6 +359,25 @@ fun BankTieOutScreen(
                         }
                     }
 
+                    OutlinedButton(
+                        onClick = {
+                            isAddingCredit = true
+                            newHeadNameEn = ""
+                            newHeadNameTa = ""
+                            newHeadAmount = "0.00"
+                            showAddDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (isEn) "+ Add Other Bank Credit Head" else "+ கூடுதல் வங்கி வரவு இனம் சேர் (Add Other Credit)",
+                            fontFamily = if (isEn) null else TamilFontFamily,
+                            fontSize = 12.5.sp
+                        )
+                    }
+
                     SectionSaveButton(
                         title = if (isEn) "✓ Save & Validate Bank Credits" else "✓ வங்கி வரவு விவரங்களை சரிபார்த்து சேமி (Save Bank Credits)",
                         onClick = {
@@ -384,7 +404,7 @@ fun BankTieOutScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
                                 text = if (isEn) "Bank Debit Side (Money Outflow from Bank)" else "வங்கி பற்றுப் பக்கம் (Bank Debit Side)",
                                 fontWeight = FontWeight.Bold,
@@ -448,6 +468,25 @@ fun BankTieOutScreen(
                                 }
                             }
                         }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            isAddingCredit = false
+                            newHeadNameEn = ""
+                            newHeadNameTa = ""
+                            newHeadAmount = "0.00"
+                            showAddDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (isEn) "+ Add Other Bank Debit Head" else "+ கூடுதல் வங்கி பற்று இனம் சேர் (Add Other Debit)",
+                            fontFamily = if (isEn) null else TamilFontFamily,
+                            fontSize = 12.5.sp
+                        )
                     }
 
                     SectionSaveButton(

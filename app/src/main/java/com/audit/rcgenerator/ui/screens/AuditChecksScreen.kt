@@ -72,30 +72,32 @@ fun AuditChecksScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "விதி ${check.ruleNumber}: ${check.ruleNameTa}",
+                            text = "Rule ${check.ruleNumber}: ${check.ruleName(appLanguage)}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
-                            fontFamily = TamilFontFamily,
+                            fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null,
                             modifier = Modifier.weight(1f)
                         )
                         StatusBadge(status = check.status)
                     }
                     Text(
-                        text = check.ruleNameEn,
+                        text = if (appLanguage == AppLanguage.TAMIL) check.ruleNameEn else check.ruleNameTa,
                         fontSize = 10.sp,
                         color = Color.Gray,
+                        fontFamily = if (appLanguage == AppLanguage.TAMIL) null else TamilFontFamily,
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
                     Text(
-                        text = check.detailsTa,
+                        text = check.details(appLanguage),
                         fontSize = 11.sp,
-                        fontFamily = TamilFontFamily,
+                        fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null,
                         color = Color(0xFF263238)
                     )
                     Text(
-                        text = check.detailsEn,
+                        text = if (appLanguage == AppLanguage.TAMIL) check.detailsEn else check.detailsTa,
                         fontSize = 9.5.sp,
+                        fontFamily = if (appLanguage == AppLanguage.TAMIL) null else TamilFontFamily,
                         color = Color.DarkGray
                     )
                 }
@@ -129,20 +131,20 @@ fun AuditChecksScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = item.lineNameTa,
+                            text = item.lineName(appLanguage),
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = TamilFontFamily
+                            fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null
                         )
                         Text(
-                            text = "நடப்பு: ₹ ${item.currentYearAmount}  |  கடந்த: ₹ ${item.previousYearAmount}  |  மாறுபாடு: ${item.percentageChange}",
+                            text = "Current: ₹ ${item.currentYearAmount}  |  Previous: ₹ ${item.previousYearAmount}  |  Variance: ${item.percentageChange}",
                             fontSize = 10.5.sp
                         )
                         Text(
-                            text = item.flagReasonTa,
+                            text = item.flagReason(appLanguage),
                             fontSize = 10.sp,
                             color = WarningAmber,
-                            fontFamily = TamilFontFamily
+                            fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null
                         )
                     }
                 }
@@ -158,13 +160,17 @@ fun AuditChecksScreen(
         ) {
             Column {
                 Text(
-                    text = "தணிக்கை குறிப்புகள் (Auditor's Observations)",
+                    text = when (appLanguage) {
+                        AppLanguage.TAMIL -> "தணிக்கை குறிப்புகள் (Auditor's Observations)"
+                        AppLanguage.HINDI -> "लेखा परीक्षा टिप्पणियाँ (Auditor's Observations)"
+                        AppLanguage.ENGLISH -> "Auditor's Observations"
+                    },
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
-                    fontFamily = TamilFontFamily
+                    fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null
                 )
-                Text("Editable audit notes and society compliance points", fontSize = 10.sp, color = Color.Gray)
+                Text("Editable audit notes and compliance points", fontSize = 10.sp, color = Color.Gray)
             }
             IconButton(onClick = { showAddObsDialog = true }) {
                 Icon(imageVector = Icons.Default.Add, contentDescription = "Add Observation")
@@ -180,23 +186,24 @@ fun AuditChecksScreen(
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        text = "${obs.sNo}. ${obs.observationTa}",
+                        text = "${obs.sNo}. ${obs.observation(appLanguage)}",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        fontFamily = TamilFontFamily
+                        fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null
                     )
                     Text(
-                        text = obs.observationEn,
+                        text = if (appLanguage == AppLanguage.TAMIL) obs.observationEn else obs.observationTa,
                         fontSize = 9.5.sp,
-                        color = Color.DarkGray
+                        color = Color.DarkGray,
+                        fontFamily = if (appLanguage == AppLanguage.TAMIL) null else TamilFontFamily
                     )
-                    if (obs.auditorRemarkTa.isNotBlank()) {
+                    if (obs.auditorRemark(appLanguage).isNotBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "தணிக்கை முடிவு: ${obs.auditorRemarkTa} (${obs.auditorRemarkEn})",
+                            text = "Action: ${obs.auditorRemark(appLanguage)}",
                             fontSize = 10.5.sp,
                             color = MaterialTheme.colorScheme.primary,
-                            fontFamily = TamilFontFamily
+                            fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null
                         )
                     }
                 }

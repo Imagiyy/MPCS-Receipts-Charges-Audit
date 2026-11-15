@@ -8,9 +8,16 @@ data class PreviousYearLine(
     val lineKey: String,
     val nameEn: String,
     val nameTa: String,
-    val amount: String = "0.00"
+    val amount: String = "0.00",
+    val nameHi: String = ""
 ) {
     fun amountBD(): BigDecimal = MoneyUtils.of(amount)
+
+    fun displayName(lang: AppLanguage): String = when (lang) {
+        AppLanguage.ENGLISH -> nameEn
+        AppLanguage.TAMIL -> nameTa.ifBlank { nameEn }
+        AppLanguage.HINDI -> nameHi.ifBlank { nameEn }
+    }
 }
 
 @Serializable

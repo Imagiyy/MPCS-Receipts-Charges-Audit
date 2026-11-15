@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.audit.rcgenerator.domain.model.AppLanguage
+import com.audit.rcgenerator.domain.model.AuditStrings
 import com.audit.rcgenerator.ui.components.SectionHeader
 import com.audit.rcgenerator.ui.components.SectionSaveButton
 import com.audit.rcgenerator.ui.theme.TamilFontFamily
@@ -22,21 +23,26 @@ fun SocietySetupScreen(
 ) {
     val projectData by viewModel.projectData.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
+    val strings = AuditStrings.get(appLanguage)
     val isEn = appLanguage == AppLanguage.ENGLISH
     val profile = projectData.profile
 
     var nameTa by remember(profile) { mutableStateOf(profile.societyNameTa) }
     var nameEn by remember(profile) { mutableStateOf(profile.societyNameEn) }
+    var nameHi by remember(profile) { mutableStateOf(profile.societyNameHi) }
     var code by remember(profile) { mutableStateOf(profile.societyCode) }
     var villageTa by remember(profile) { mutableStateOf(profile.villageTa) }
     var villageEn by remember(profile) { mutableStateOf(profile.villageEn) }
+    var villageHi by remember(profile) { mutableStateOf(profile.villageHi) }
     var unionTa by remember(profile) { mutableStateOf(profile.unionTa) }
     var unionEn by remember(profile) { mutableStateOf(profile.unionEn) }
+    var unionHi by remember(profile) { mutableStateOf(profile.unionHi) }
     var fy by remember(profile) { mutableStateOf(profile.financialYear) }
     var prevFy by remember(profile) { mutableStateOf(profile.previousFinancialYear) }
     var auditorName by remember(profile) { mutableStateOf(profile.auditorName) }
     var auditorDesigTa by remember(profile) { mutableStateOf(profile.auditorDesignationTa) }
     var auditorDesigEn by remember(profile) { mutableStateOf(profile.auditorDesignationEn) }
+    var auditorDesigHi by remember(profile) { mutableStateOf(profile.auditorDesignationHi) }
     var auditDate by remember(profile) { mutableStateOf(profile.auditDate) }
 
     val scrollState = rememberScrollState()
@@ -49,7 +55,7 @@ fun SocietySetupScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SectionHeader(
-            titleTa = "சங்க விவரங்கள் (Society Setup)",
+            titleTa = "${strings.societySetup} (Society Setup)",
             titleEn = "Enter cooperative society profile and audit credentials",
             isEn = isEn
         )
@@ -68,6 +74,13 @@ fun SocietySetupScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        OutlinedTextField(
+            value = nameHi,
+            onValueChange = { nameHi = it },
+            label = { Text("समिति का नाम (हिन्दी)") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -75,13 +88,13 @@ fun SocietySetupScreen(
             OutlinedTextField(
                 value = code,
                 onValueChange = { code = it },
-                label = { Text("சங்க குறியீடு (e.g. TPD 728)") },
+                label = { Text("${strings.societyCode} (e.g. TPD 728)") },
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
                 value = auditDate,
                 onValueChange = { auditDate = it },
-                label = { Text("தணிக்கை நாள் (Audit Date)") },
+                label = { Text("${strings.auditDate}") },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -93,13 +106,19 @@ fun SocietySetupScreen(
             OutlinedTextField(
                 value = villageTa,
                 onValueChange = { villageTa = it },
-                label = { Text("கிராமம் / ஊர் (தமிழ்)", fontFamily = TamilFontFamily) },
+                label = { Text("கிராமம் (தமிழ்)", fontFamily = TamilFontFamily) },
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
                 value = villageEn,
                 onValueChange = { villageEn = it },
                 label = { Text("Village (English)") },
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = villageHi,
+                onValueChange = { villageHi = it },
+                label = { Text("ग्राम (हिन्दी)") },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -118,6 +137,13 @@ fun SocietySetupScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
+        OutlinedTextField(
+            value = unionHi,
+            onValueChange = { unionHi = it },
+            label = { Text("जिला दुग्ध संघ (हिन्दी)") },
+            modifier = Modifier.fillMaxWidth()
+        )
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -125,20 +151,20 @@ fun SocietySetupScreen(
             OutlinedTextField(
                 value = fy,
                 onValueChange = { fy = it },
-                label = { Text("நடப்பு தணிக்கை ஆண்டு") },
+                label = { Text(strings.financialYear) },
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
                 value = prevFy,
                 onValueChange = { prevFy = it },
-                label = { Text("கடந்த ஒப்பீட்டு ஆண்டு") },
+                label = { Text(strings.previousFinancialYear) },
                 modifier = Modifier.weight(1f)
             )
         }
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
         Text(
-            text = if (isEn) "Auditor Credentials" else "தணிக்கையாளர் விவரங்கள் (Auditor Credentials)",
+            text = "${strings.auditorName} & ${strings.auditorDesignation}",
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
             fontFamily = if (isEn) null else TamilFontFamily
@@ -147,7 +173,7 @@ fun SocietySetupScreen(
         OutlinedTextField(
             value = auditorName,
             onValueChange = { auditorName = it },
-            label = { Text("தணிக்கையாளர் பெயர் (Auditor Name)") },
+            label = { Text(strings.auditorName) },
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -167,11 +193,17 @@ fun SocietySetupScreen(
                 label = { Text("Designation (English)") },
                 modifier = Modifier.weight(1f)
             )
+            OutlinedTextField(
+                value = auditorDesigHi,
+                onValueChange = { auditorDesigHi = it },
+                label = { Text("पदनाम (हिन्दी)") },
+                modifier = Modifier.weight(1f)
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
         SectionSaveButton(
-            title = if (isEn) "✓ Save & Validate Society Profile" else "✓ சங்க விவரங்களை சரிபார்த்து சேமி (Save Profile)",
+            title = "✓ ${strings.save}",
             onClick = {
                 if (code.isBlank()) {
                     viewModel.showMessage(if (isEn) "Society code cannot be blank" else "சங்க குறியீடு காலியாக இருக்கக்கூடாது")
@@ -181,23 +213,24 @@ fun SocietySetupScreen(
                     profile.copy(
                         societyNameTa = nameTa,
                         societyNameEn = nameEn,
+                        societyNameHi = nameHi,
                         societyCode = code,
                         villageTa = villageTa,
                         villageEn = villageEn,
+                        villageHi = villageHi,
                         unionTa = unionTa,
                         unionEn = unionEn,
+                        unionHi = unionHi,
                         financialYear = fy,
                         previousFinancialYear = prevFy,
                         auditorName = auditorName,
                         auditorDesignationTa = auditorDesigTa,
                         auditorDesignationEn = auditorDesigEn,
+                        auditorDesignationHi = auditorDesigHi,
                         auditDate = auditDate
                     )
                 )
-                viewModel.showMessage(
-                    if (isEn) "✓ Society profile validated & saved successfully"
-                    else "✓ சங்க விவரங்கள் சரிபார்க்கப்பட்டு வெற்றிகரமாக சேமிக்கப்பட்டது"
-                )
+                viewModel.showMessage("✓ ${strings.savedSuccessfully}")
             }
         )
     }

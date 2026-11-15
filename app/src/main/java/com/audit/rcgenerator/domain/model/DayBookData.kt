@@ -11,9 +11,16 @@ data class HeadEntry(
     val amount: String = "0.00",
     val isCustom: Boolean = false,
     val mappedRcLine: String? = null,
-    val targetLedgerHeadId: String? = null // for debtor/creditor linking
+    val targetLedgerHeadId: String? = null, // for debtor/creditor linking
+    val nameHi: String = ""
 ) {
     fun amountBD(): BigDecimal = MoneyUtils.of(amount)
+
+    fun displayName(lang: AppLanguage): String = when (lang) {
+        AppLanguage.ENGLISH -> nameEn
+        AppLanguage.TAMIL -> nameTa.ifBlank { nameEn }
+        AppLanguage.HINDI -> nameHi.ifBlank { nameEn }
+    }
 }
 
 @Serializable
@@ -44,9 +51,14 @@ data class ManualRcLine(
     val scheduleNo: String = "",
     val amount: String = "0.00",
     val isReceipt: Boolean, // true = Receipts side, false = Payments side
-    val rcGroup: String // e.g. "PURCHASES", "DEPOSITS", "CAPITAL_RETURNED", "CAPITAL_INVESTED", "OTHER"
+    val rcGroup: String, // e.g. "PURCHASES", "DEPOSITS", "CAPITAL_RETURNED", "CAPITAL_INVESTED", "OTHER"
+    val nameHi: String = ""
 ) {
     fun amountBD(): BigDecimal = MoneyUtils.of(amount)
+
+    fun displayName(lang: AppLanguage): String = when (lang) {
+        AppLanguage.ENGLISH -> nameEn
+        AppLanguage.TAMIL -> nameTa.ifBlank { nameEn }
+        AppLanguage.HINDI -> nameHi.ifBlank { nameEn }
+    }
 }
-
-

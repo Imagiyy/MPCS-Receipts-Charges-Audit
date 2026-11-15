@@ -103,7 +103,8 @@ class CalculationEngine {
         manualLines: List<ManualRcLine>,
         previousYearData: PreviousYearData,
         debtorOpeningHeads: List<HeadEntry>,
-        creditorOpeningHeads: List<HeadEntry>
+        creditorOpeningHeads: List<HeadEntry>,
+        postingRules: List<PostingRule> = DefaultPostingRules.getDefaultRules()
     ): CalculationResult {
         // --- 1. Milk Calculations ---
         val purchaseLitres = milkData.purchaseLitresBD()
@@ -222,7 +223,8 @@ class CalculationEngine {
         }
 
         // --- 3. Receipts Side Lines ---
-        // Line 1: Miscellaneous Income = Paisa varavu + other direct incomes + Bank misc income (interest) + Bank payment return
+        // Line 1: Miscellaneous Income = Paisa varavu + other direct incomes + Bank misc income (interest)
+        // (Payment return removed: per requirement 10, payment return is a creditor liability to be repaid, not misc income)
         var otherDirectIncomesSum = BigDecimal.ZERO
         for (item in dayBookCredit.otherDirectIncomes) {
             otherDirectIncomesSum = otherDirectIncomesSum.add(item.amountBD())
@@ -230,7 +232,6 @@ class CalculationEngine {
         val line1MiscIncome = MoneyUtils.of(dayBookCredit.paisaVaravu)
             .add(otherDirectIncomesSum)
             .add(bankData.bankInterestMiscIncomeBD())
-            .add(bankData.paymentReturnBD())
 
         // Line 2: Milk Sales
         val line2aUnionMilk = currGross
@@ -268,6 +269,9 @@ class CalculationEngine {
             otherManualReceipts = otherManualReceipts.add(line.amountBD())
         }
 
+        // Line 6: With Drawn Investments (Bank Debit) - திரும்ப பெற்ற முதலீடுகள்
+        val line6WithdrawnInvestments = bankData.totalBankDebitsBD()
+
         val totalReceiptsCurrent = line1MiscIncome
             .add(line2aUnionMilk)
             .add(line2bLocalMilk)
@@ -279,6 +283,7 @@ class CalculationEngine {
             .add(line4bPayableItems)
             .add(line5CapitalReturned)
             .add(otherManualReceipts)
+            .add(line6WithdrawnInvestments)
             .setScale(2, RoundingMode.HALF_UP)
 
         // Opening Balance: Total opening balance of Bank + Cash.
@@ -356,6 +361,9 @@ class CalculationEngine {
             otherManualPayments = otherManualPayments.add(line.amountBD())
         }
 
+        // Line 7: Investments Made in Bank (Bank Credit) - செய்யப்பட்ட முதலீடுகள்
+        val line7InvestmentsInBank = bankData.totalBankCreditsBD()
+
         val totalPaymentsCurrent = line1TradeExpenses
             .add(line2EcExpenses)
             .add(lineAuditFees)
@@ -368,6 +376,7 @@ class CalculationEngine {
             .add(line5bPayableItems)
             .add(line6CapitalInvested)
             .add(otherManualPayments)
+            .add(line7InvestmentsInBank)
             .setScale(2, RoundingMode.HALF_UP)
 
         // R&C Closing Balance = Total Receipts + Opening Balance - Total Payments
@@ -380,32 +389,34 @@ class CalculationEngine {
 
         // --- 5. Build R&C Statement Lines ---
         val receiptsLines = listOf(
-            RCStatementLine("1", "12", "Miscellaneous Income", "இதர வரவுகள்", "Sch 1", MoneyUtils.format(line1MiscIncome), findPrevAmount(previousYearData.receiptLines, "1")),
-            RCStatementLine("2", "", "Milk Sales & Recoveries", "பால் விற்பனை மற்றும் இனங்கள்", "", "", "", isHeader = true),
-            RCStatementLine("2a", "14", "Union Milk Gross Sales", "ஒன்றிய பால் விற்பனை", "Sch 2", MoneyUtils.format(line2aUnionMilk), findPrevAmount(previousYearData.receiptLines, "2a")),
-            RCStatementLine("2b", "16", "Local Milk Sales", "உள்ளூர் பால் விற்பனை", "Sch 2", MoneyUtils.format(line2bLocalMilk), findPrevAmount(previousYearData.receiptLines, "2b")),
-            RCStatementLine("2c", "18", "Free Milk to Employees", "ஊழியர் இலவச பால் மதிப்பு", "Sch 2", MoneyUtils.format(line2cFreeMilk), findPrevAmount(previousYearData.receiptLines, "2c")),
-            RCStatementLine("2d", "20", "Cattle Feed Resale", "மாட்டுத் தீவன விற்பனை", "Sch 3", MoneyUtils.format(line2dFeedResale), findPrevAmount(previousYearData.receiptLines, "2d")),
-            RCStatementLine("2e", "22", "By-Products Resale", "உப பொருட்கள் விற்பனை", "Sch 3", MoneyUtils.format(line2eByProductsResale), findPrevAmount(previousYearData.receiptLines, "2e")),
-            RCStatementLine("3", "24", "Milk Shortage Recoverable", "பால் பற்றாக்குறை மதிப்பு", "Sch 4", MoneyUtils.format(line3Shortage), findPrevAmount(previousYearData.receiptLines, "3")),
-            RCStatementLine("4a", "26", "Sundry Debtors Collection", "வரவேண்டிய இனங்கள் வசூல்", "Sch 5", MoneyUtils.format(line4aReceivableItems), findPrevAmount(previousYearData.receiptLines, "4a")),
-            RCStatementLine("4b", "28", "Sundry Creditors Receipts", "கொடுபட வேண்டியது வரவு", "Sch 6", MoneyUtils.format(line4bPayableItems), findPrevAmount(previousYearData.receiptLines, "4b")),
-            RCStatementLine("5", "30", "Capital Returned from Union", "பங்குத் தொகை திரும்பப் பெற்றது", "Sch 7", MoneyUtils.format(line5CapitalReturned), findPrevAmount(previousYearData.receiptLines, "5"))
+            RCStatementLine("1", "12", "Miscellaneous Income", "இதர வரவுகள்", "Sch 1", MoneyUtils.format(line1MiscIncome), findPrevAmount(previousYearData.receiptLines, "1"), particularsHi = "विविध आय"),
+            RCStatementLine("2", "", "Milk Sales & Recoveries", "பால் விற்பனை மற்றும் இனங்கள்", "", "", "", isHeader = true, particularsHi = "दुग्ध विक्रय एवं प्राप्तियां"),
+            RCStatementLine("2a", "14", "Union Milk Gross Sales", "ஒன்றிய பால் விற்பனை", "Sch 2", MoneyUtils.format(line2aUnionMilk), findPrevAmount(previousYearData.receiptLines, "2a"), particularsHi = "संघ को दुग्ध आपूर्ति"),
+            RCStatementLine("2b", "16", "Local Milk Sales", "உள்ளூர் பால் விற்பனை", "Sch 2", MoneyUtils.format(line2bLocalMilk), findPrevAmount(previousYearData.receiptLines, "2b"), particularsHi = "स्थानीय दुग्ध विक्रय"),
+            RCStatementLine("2c", "18", "Free Milk to Employees", "ஊழியர் இலவச பால் மதிப்பு", "Sch 2", MoneyUtils.format(line2cFreeMilk), findPrevAmount(previousYearData.receiptLines, "2c"), particularsHi = "कर्मचारियों को निःशुल्क दूध"),
+            RCStatementLine("2d", "20", "Cattle Feed Resale", "மாட்டுத் தீவன விற்பனை", "Sch 3", MoneyUtils.format(line2dFeedResale), findPrevAmount(previousYearData.receiptLines, "2d"), particularsHi = "पशु आहार पुनः विक्रय"),
+            RCStatementLine("2e", "22", "By-Products Resale", "உப பொருட்கள் விற்பனை", "Sch 3", MoneyUtils.format(line2eByProductsResale), findPrevAmount(previousYearData.receiptLines, "2e"), particularsHi = "उप-उत्पाद पुनः विक्रय"),
+            RCStatementLine("3", "24", "Milk Shortage Recoverable", "பால் பற்றாக்குறை மதிப்பு", "Sch 4", MoneyUtils.format(line3Shortage), findPrevAmount(previousYearData.receiptLines, "3"), particularsHi = "दूध कमी वसूली योग्य"),
+            RCStatementLine("4a", "26", "Sundry Debtors Collection", "வரவேண்டிய இனங்கள் வசூல்", "Sch 5", MoneyUtils.format(line4aReceivableItems), findPrevAmount(previousYearData.receiptLines, "4a"), particularsHi = "विविध देनदार वसूली"),
+            RCStatementLine("4b", "28", "Sundry Creditors Receipts", "கொடுபட வேண்டியது வரவு", "Sch 6", MoneyUtils.format(line4bPayableItems), findPrevAmount(previousYearData.receiptLines, "4b"), particularsHi = "विविध लेनदार प्राप्तियां"),
+            RCStatementLine("5", "30", "Capital Returned from Union", "பங்குத் தொகை திரும்பப் பெற்றது", "Sch 7", MoneyUtils.format(line5CapitalReturned), findPrevAmount(previousYearData.receiptLines, "5"), particularsHi = "संघ से अंशपूंजी वापसी"),
+            RCStatementLine("6", "32", "With Drawn Investments", "திரும்ப பெற்ற முதலீடுகள்", "Sch 14", MoneyUtils.format(line6WithdrawnInvestments), findPrevAmount(previousYearData.receiptLines, "6"), particularsHi = "आहरित निवेश")
         )
 
         val paymentsLines = listOf(
-            RCStatementLine("1", "40", "Trade Expenses", "வியாபாரச் செலவுகள்", "Sch 8", MoneyUtils.format(line1TradeExpenses), findPrevAmount(previousYearData.paymentLines, "1")),
-            RCStatementLine("2", "42", "Establishment & Contingency Expenses", "நிர்வாக மற்றும் இதர செலவுகள்", "Sch 9", MoneyUtils.format(line2EcExpenses), findPrevAmount(previousYearData.paymentLines, "2")),
-            RCStatementLine("2b", "44", "Audit Fees", "தணிக்கைக் கட்டணம்", "Sch 10", MoneyUtils.format(lineAuditFees), findPrevAmount(previousYearData.paymentLines, "2b")),
-            RCStatementLine("3", "", "Purchases", "கொள்முதல்கள்", "", "", "", isHeader = true),
-            RCStatementLine("3a", "46", "Milk Purchase Amount", "பால் கொள்முதல் பட்டுவாடா", "Sch 11", MoneyUtils.format(line3aMilkPurchase), findPrevAmount(previousYearData.paymentLines, "3a")),
-            RCStatementLine("3b", "48", "Cattle Feed Purchase", "மாட்டுத் தீவனம் கொள்முதல்", "Sch 12", MoneyUtils.format(line3bFeedPurchase), findPrevAmount(previousYearData.paymentLines, "3b")),
-            RCStatementLine("3c", "50", "By-Products Purchase", "உப பொருட்கள் கொள்முதல்", "Sch 12", MoneyUtils.format(line3cByProductsPurchase), findPrevAmount(previousYearData.paymentLines, "3c")),
-            RCStatementLine("3d", "52", "A-Centre & Other Purchases", "A சென்டர் மற்றும் இதர கொள்முதல்", "Sch 12", MoneyUtils.format(line3dOtherPurchases), findPrevAmount(previousYearData.paymentLines, "3d")),
-            RCStatementLine("4", "54", "Deposits Paid & Implements Purchase", "வைப்புத் தொகை / கருவிகள்", "Sch 13", MoneyUtils.format(line4DepositsAndImplements), findPrevAmount(previousYearData.paymentLines, "4")),
-            RCStatementLine("5a", "56", "Sundry Debtors Additions", "வரவேண்டிய இனங்கள் அதிகரிப்பு", "Sch 5", MoneyUtils.format(line5aReceivableItems), findPrevAmount(previousYearData.paymentLines, "5a")),
-            RCStatementLine("5b", "58", "Sundry Creditors Payments", "கொடுபட வேண்டியது வழங்கல்", "Sch 6", MoneyUtils.format(line5bPayableItems), findPrevAmount(previousYearData.paymentLines, "5b")),
-            RCStatementLine("6", "60", "Capital Invested in Union", "பங்குத் தொகை செலுத்தியது", "Sch 7", MoneyUtils.format(line6CapitalInvested), findPrevAmount(previousYearData.paymentLines, "6"))
+            RCStatementLine("1", "40", "Trade Expenses", "வியாபாரச் செலவுகள்", "Sch 8", MoneyUtils.format(line1TradeExpenses), findPrevAmount(previousYearData.paymentLines, "1"), particularsHi = "व्यापारिक व्यय"),
+            RCStatementLine("2", "42", "Establishment & Contingency Expenses", "நிர்வாக மற்றும் இதர செலவுகள்", "Sch 9", MoneyUtils.format(line2EcExpenses), findPrevAmount(previousYearData.paymentLines, "2"), particularsHi = "संस्थापन एवं आकस्मिक व्यय"),
+            RCStatementLine("2b", "44", "Audit Fees", "தணிக்கைக் கட்டணம்", "Sch 10", MoneyUtils.format(lineAuditFees), findPrevAmount(previousYearData.paymentLines, "2b"), particularsHi = "लेखा परीक्षा शुल्क"),
+            RCStatementLine("3", "", "Purchases", "கொள்முதல்கள்", "", "", "", isHeader = true, particularsHi = "क्रय / खरीद"),
+            RCStatementLine("3a", "46", "Milk Purchase Amount", "பால் கொள்முதல் பட்டுவாடா", "Sch 11", MoneyUtils.format(line3aMilkPurchase), findPrevAmount(previousYearData.paymentLines, "3a"), particularsHi = "दुग्ध क्रय भुगतान"),
+            RCStatementLine("3b", "48", "Cattle Feed Purchase", "மாட்டுத் தீவனம் கொள்முதல்", "Sch 12", MoneyUtils.format(line3bFeedPurchase), findPrevAmount(previousYearData.paymentLines, "3b"), particularsHi = "पशु आहार क्रय"),
+            RCStatementLine("3c", "50", "By-Products Purchase", "உப பொருட்கள் கொள்முதல்", "Sch 12", MoneyUtils.format(line3cByProductsPurchase), findPrevAmount(previousYearData.paymentLines, "3c"), particularsHi = "उप-उत्पाद क्रय"),
+            RCStatementLine("3d", "52", "A-Centre & Other Purchases", "A சென்டர் மற்றும் இதர கொள்முதல்", "Sch 12", MoneyUtils.format(line3dOtherPurchases), findPrevAmount(previousYearData.paymentLines, "3d"), particularsHi = "ए-केंद्र व अन्य क्रय"),
+            RCStatementLine("4", "54", "Deposits Paid & Implements Purchase", "வைப்புத் தொகை / கருவிகள்", "Sch 13", MoneyUtils.format(line4DepositsAndImplements), findPrevAmount(previousYearData.paymentLines, "4"), particularsHi = "जमा राशि व उपकरण क्रय"),
+            RCStatementLine("5a", "56", "Sundry Debtors Additions", "வரவேண்டிய இனங்கள் அதிகரிப்பு", "Sch 5", MoneyUtils.format(line5aReceivableItems), findPrevAmount(previousYearData.paymentLines, "5a"), particularsHi = "विविध देनदार वृद्धि"),
+            RCStatementLine("5b", "58", "Sundry Creditors Payments", "கொடுபட வேண்டியது வழங்கல்", "Sch 6", MoneyUtils.format(line5bPayableItems), findPrevAmount(previousYearData.paymentLines, "5b"), particularsHi = "विविध लेनदार भुगतान"),
+            RCStatementLine("6", "60", "Capital Invested in Union", "பங்குத் தொகை செலுத்தியது", "Sch 7", MoneyUtils.format(line6CapitalInvested), findPrevAmount(previousYearData.paymentLines, "6"), particularsHi = "संघ में अंशपूंजी निवेश"),
+            RCStatementLine("7", "62", "Investments Made in Bank", "செய்யப்பட்ட முதலீடுகள்", "Sch 15", MoneyUtils.format(line7InvestmentsInBank), findPrevAmount(previousYearData.paymentLines, "7"), particularsHi = "बैंक में किए गए निवेश")
         )
 
         val statement = RCStatement(
@@ -454,6 +465,7 @@ class CalculationEngine {
         totDebtorDed = totDebtorDed.add(actualBankReceived)
         totDebtorClose = totDebtorClose.add(closingNet)
 
+        // 1. Process all debtorOpeningHeads
         for (openHead in debtorOpeningHeads) {
             val openAmt = openHead.amountBD()
             var addAmt = BigDecimal.ZERO
@@ -471,9 +483,9 @@ class CalculationEngine {
 
             if (openHead.nameEn.contains("TDS", ignoreCase = true)) {
                 addAmt = addAmt.add(classDTdsReceivable)
-            } else if (openHead.nameEn.contains("Feed", ignoreCase = true)) {
+            } else if (openHead.nameEn.contains("Feed", ignoreCase = true) && !openHead.nameEn.contains("Sales", ignoreCase = true)) {
                 addAmt = addAmt.add(classAResaleCattleFeed)
-            } else if (openHead.nameEn.contains("Product", ignoreCase = true)) {
+            } else if (openHead.nameEn.contains("Product", ignoreCase = true) && !openHead.nameEn.contains("Sales", ignoreCase = true)) {
                 addAmt = addAmt.add(classAResaleByProducts)
             }
 
@@ -498,9 +510,69 @@ class CalculationEngine {
             totDebtorClose = totDebtorClose.add(closeAmt)
         }
 
+        // 2. Add custom / newly added debtor heads from Day Book Debit or Credit
+        val addedDebtorCustomCodes = mutableSetOf<String>()
+        val customDebtorDisbursements = dayBookDebit.debtorPayments.filter { p ->
+            p.isCustom && debtorOpeningHeads.none { it.code == p.code || it.nameEn.equals(p.nameEn, ignoreCase = true) }
+        }
+        val customDebtorReceipts = dayBookCredit.debtorReceipts.filter { r ->
+            r.isCustom && debtorOpeningHeads.none { it.code == r.code || it.nameEn.equals(r.nameEn, ignoreCase = true) }
+        }
+
+        for (p in customDebtorDisbursements) {
+            val code = p.code.ifBlank { p.nameEn }
+            addedDebtorCustomCodes.add(code)
+            val addAmt = p.amountBD()
+            var colAmt = BigDecimal.ZERO
+            for (r in customDebtorReceipts) {
+                if (r.code == code || r.nameEn.equals(p.nameEn, ignoreCase = true)) {
+                    colAmt = colAmt.add(r.amountBD())
+                }
+            }
+            val closeAmt = addAmt.subtract(colAmt).setScale(2, RoundingMode.HALF_UP)
+            debtorRows.add(
+                LedgerRollForwardRow(
+                    headId = code,
+                    nameEn = p.nameEn,
+                    nameTa = p.nameTa,
+                    openingBalance = "0.00",
+                    additions = MoneyUtils.format(addAmt),
+                    deductions = MoneyUtils.format(colAmt),
+                    closingBalance = MoneyUtils.format(closeAmt),
+                    isDebtor = true
+                )
+            )
+            totDebtorAdd = totDebtorAdd.add(addAmt)
+            totDebtorDed = totDebtorDed.add(colAmt)
+            totDebtorClose = totDebtorClose.add(closeAmt)
+        }
+
+        for (r in customDebtorReceipts) {
+            val code = r.code.ifBlank { r.nameEn }
+            if (!addedDebtorCustomCodes.contains(code)) {
+                val colAmt = r.amountBD()
+                val closeAmt = BigDecimal.ZERO.subtract(colAmt).setScale(2, RoundingMode.HALF_UP)
+                debtorRows.add(
+                    LedgerRollForwardRow(
+                        headId = code,
+                        nameEn = r.nameEn,
+                        nameTa = r.nameTa,
+                        openingBalance = "0.00",
+                        additions = "0.00",
+                        deductions = MoneyUtils.format(colAmt),
+                        closingBalance = MoneyUtils.format(closeAmt),
+                        isDebtor = true
+                    )
+                )
+                totDebtorDed = totDebtorDed.add(colAmt)
+                totDebtorClose = totDebtorClose.add(closeAmt)
+            }
+        }
+
         val debtorsSchedule = ScheduleReport(
             titleEn = "Sundry Debtors Schedule (Receivable Items)",
             titleTa = "வரவேண்டிய இனங்கள் இருப்பு அறிக்கை",
+            titleHi = "विविध देनदार अनुसूची (प्राप्य राशियां)",
             scheduleNumber = "Schedule 5",
             rows = debtorRows,
             totalOpening = MoneyUtils.format(totDebtorOpen),
@@ -516,6 +588,7 @@ class CalculationEngine {
         var totCredDed = BigDecimal.ZERO
         var totCredClose = BigDecimal.ZERO
 
+        // 1. Process all creditorOpeningHeads
         for (openHead in creditorOpeningHeads) {
             val openAmt = openHead.amountBD()
             var addAmt = BigDecimal.ZERO
@@ -556,9 +629,120 @@ class CalculationEngine {
             totCredClose = totCredClose.add(closeAmt)
         }
 
+        // 2. Add custom / newly added creditor heads from Day Book Credit or Debit
+        val addedCreditorCustomCodes = mutableSetOf<String>()
+        val customCreditorReceipts = dayBookCredit.creditorReceipts.filter { r ->
+            r.isCustom && creditorOpeningHeads.none { it.code == r.code || it.nameEn.equals(r.nameEn, ignoreCase = true) }
+        }
+        val customCreditorPayments = dayBookDebit.creditorPayments.filter { p ->
+            p.isCustom && creditorOpeningHeads.none { it.code == p.code || it.nameEn.equals(p.nameEn, ignoreCase = true) }
+        }
+
+        for (r in customCreditorReceipts) {
+            val code = r.code.ifBlank { r.nameEn }
+            addedCreditorCustomCodes.add(code)
+            val addAmt = r.amountBD()
+            var payAmt = BigDecimal.ZERO
+            for (p in customCreditorPayments) {
+                if (p.code == code || p.nameEn.equals(r.nameEn, ignoreCase = true)) {
+                    payAmt = payAmt.add(p.amountBD())
+                }
+            }
+            val closeAmt = addAmt.subtract(payAmt).setScale(2, RoundingMode.HALF_UP)
+            creditorRows.add(
+                LedgerRollForwardRow(
+                    headId = code,
+                    nameEn = r.nameEn,
+                    nameTa = r.nameTa,
+                    openingBalance = "0.00",
+                    additions = MoneyUtils.format(addAmt),
+                    deductions = MoneyUtils.format(payAmt),
+                    closingBalance = MoneyUtils.format(closeAmt),
+                    isDebtor = false
+                )
+            )
+            totCredAdd = totCredAdd.add(addAmt)
+            totCredDed = totCredDed.add(payAmt)
+            totCredClose = totCredClose.add(closeAmt)
+        }
+
+        for (p in customCreditorPayments) {
+            val code = p.code.ifBlank { p.nameEn }
+            if (!addedCreditorCustomCodes.contains(code)) {
+                val payAmt = p.amountBD()
+                val closeAmt = BigDecimal.ZERO.subtract(payAmt).setScale(2, RoundingMode.HALF_UP)
+                creditorRows.add(
+                    LedgerRollForwardRow(
+                        headId = code,
+                        nameEn = p.nameEn,
+                        nameTa = p.nameTa,
+                        openingBalance = "0.00",
+                        additions = "0.00",
+                        deductions = MoneyUtils.format(payAmt),
+                        closingBalance = MoneyUtils.format(closeAmt),
+                        isDebtor = false
+                    )
+                )
+                totCredDed = totCredDed.add(payAmt)
+                totCredClose = totCredClose.add(closeAmt)
+            }
+        }
+
+        // Requirement 10: Payment return in Bank Account - must be in creditors schedule to repay that amount.
+        // If paid, it can be retrieved from day book debit section.
+        val retAmt = bankData.paymentReturnBD()
+        if (retAmt.compareTo(BigDecimal.ZERO) > 0) {
+            var retPaid = BigDecimal.ZERO
+            for (p in dayBookDebit.creditorPayments) {
+                val lName = p.nameEn.lowercase()
+                val lTa = p.nameTa
+                if (lName.contains("return") || lName.contains("repay") || lTa.contains("திருப்பி") || lTa.contains("மறுபட்டுவாடா")) {
+                    retPaid = retPaid.add(p.amountBD())
+                }
+            }
+            val retClose = retAmt.subtract(retPaid).setScale(2, RoundingMode.HALF_UP)
+            creditorRows.add(
+                LedgerRollForwardRow(
+                    headId = "BANK_PAYMENT_RETURN",
+                    nameEn = "Payment Return (Undisbursed Liability to be Repaid)",
+                    nameTa = "காரணங்களால் திருப்பி வரப்பெற்ற தொகை (மறுபட்டுவாடா செய்ய வேண்டியது)",
+                    openingBalance = "0.00",
+                    additions = MoneyUtils.format(retAmt),
+                    deductions = MoneyUtils.format(retPaid),
+                    closingBalance = MoneyUtils.format(retClose),
+                    isDebtor = false
+                )
+            )
+            totCredAdd = totCredAdd.add(retAmt)
+            totCredDed = totCredDed.add(retPaid)
+            totCredClose = totCredClose.add(retClose)
+        }
+
+        // Requirement 5: Union Account Section D pending deductions only be due in schedules of creditors (all others balanced through payments)
+        for (dItem in unionData.closingDeductions) {
+            val dAmt = dItem.amountBD()
+            if (dAmt.compareTo(BigDecimal.ZERO) > 0) {
+                creditorRows.add(
+                    LedgerRollForwardRow(
+                        headId = "UNION_DED_D_${dItem.id}",
+                        nameEn = "Union Pending Deduction: ${dItem.nameEn}",
+                        nameTa = "ஒன்றிய நிலுவை பிடித்தம்: ${dItem.nameTa}",
+                        openingBalance = "0.00",
+                        additions = MoneyUtils.format(dAmt),
+                        deductions = "0.00",
+                        closingBalance = MoneyUtils.format(dAmt),
+                        isDebtor = false
+                    )
+                )
+                totCredAdd = totCredAdd.add(dAmt)
+                totCredClose = totCredClose.add(dAmt)
+            }
+        }
+
         val creditorsSchedule = ScheduleReport(
             titleEn = "Sundry Creditors Schedule (Payable Items)",
             titleTa = "கொடுபட வேண்டியது இருப்பு அறிக்கை",
+            titleHi = "विविध लेनदार अनुसूची (देय राशियां)",
             scheduleNumber = "Schedule 6",
             rows = creditorRows,
             totalOpening = MoneyUtils.format(totCredOpen),
@@ -576,6 +760,7 @@ class CalculationEngine {
                     sNo = "${miscRowIdx++}",
                     nameEn = "Paisa Varavu",
                     nameTa = "பைசா வரவு",
+                    nameHi = "पैसा जमा",
                     amount = MoneyUtils.format(MoneyUtils.of(dayBookCredit.paisaVaravu))
                 )
             )
@@ -586,6 +771,7 @@ class CalculationEngine {
                     sNo = "${miscRowIdx++}",
                     nameEn = item.nameEn.ifBlank { "Other Income" },
                     nameTa = item.nameTa.ifBlank { "இதர நேரடி வரவு" },
+                    nameHi = item.nameHi.ifBlank { "अन्य प्रत्यक्ष आय" },
                     amount = MoneyUtils.format(item.amountBD())
                 )
             )
@@ -596,17 +782,8 @@ class CalculationEngine {
                     sNo = "${miscRowIdx++}",
                     nameEn = "Bank Interest & Misc Income",
                     nameTa = "வங்கி வட்டி / இதர வரவு",
+                    nameHi = "बैंक ब्याज एवं विविध आय",
                     amount = MoneyUtils.format(bankData.bankInterestMiscIncomeBD())
-                )
-            )
-        }
-        if (bankData.paymentReturnBD().compareTo(BigDecimal.ZERO) != 0) {
-            miscIncomeRows.add(
-                ItemizedScheduleRow(
-                    sNo = "${miscRowIdx++}",
-                    nameEn = "Payment Returned (Bank Credit)",
-                    nameTa = "திருப்பி வரப்பெற்ற தொகை",
-                    amount = MoneyUtils.format(bankData.paymentReturnBD())
                 )
             )
         }
@@ -616,6 +793,7 @@ class CalculationEngine {
                     sNo = "${miscRowIdx++}",
                     nameEn = extra.nameEn.ifBlank { "Other Bank Credit" },
                     nameTa = extra.nameTa.ifBlank { "இதர வங்கி வரவு" },
+                    nameHi = extra.nameHi.ifBlank { "अन्य बैंक जमा" },
                     amount = MoneyUtils.format(extra.amountBD())
                 )
             )
@@ -624,6 +802,7 @@ class CalculationEngine {
         val miscIncomeSchedule = ItemizedScheduleReport(
             titleEn = "Miscellaneous Income Schedule",
             titleTa = "இதர வரவுகள் அறிக்கை",
+            titleHi = "विविध आय अनुसूची",
             scheduleNumber = "Schedule 1",
             rows = miscIncomeRows,
             totalAmount = MoneyUtils.format(line1MiscIncome)
@@ -638,6 +817,7 @@ class CalculationEngine {
                     sNo = "${tradeRowIdx++}",
                     nameEn = item.nameEn,
                     nameTa = item.nameTa,
+                    nameHi = item.nameHi,
                     amount = MoneyUtils.format(item.amountBD())
                 )
             )
@@ -648,6 +828,7 @@ class CalculationEngine {
                     sNo = "${tradeRowIdx++}",
                     nameEn = "Bank Commission & Charges",
                     nameTa = "வங்கி கமிஷன் / கட்டணம்",
+                    nameHi = "बैंक कमीशन व प्रभार",
                     amount = MoneyUtils.format(bankData.bankCommissionExpensesBD())
                 )
             )
@@ -656,6 +837,7 @@ class CalculationEngine {
         val tradeExpensesSchedule = ItemizedScheduleReport(
             titleEn = "Trade Expenses Schedule",
             titleTa = "வியாபாரச் செலவுகள் அறிக்கை",
+            titleHi = "व्यापारिक व्यय अनुसूची",
             scheduleNumber = "Schedule 8",
             rows = tradeExpRows,
             totalAmount = MoneyUtils.format(line1TradeExpenses)
@@ -670,6 +852,7 @@ class CalculationEngine {
                     sNo = "${ecRowIdx++}",
                     nameEn = item.nameEn,
                     nameTa = item.nameTa,
+                    nameHi = item.nameHi,
                     amount = MoneyUtils.format(item.amountBD())
                 )
             )
@@ -678,6 +861,7 @@ class CalculationEngine {
         val ecExpensesSchedule = ItemizedScheduleReport(
             titleEn = "Establishment & Contingency Expenses Schedule",
             titleTa = "நிர்வாக மற்றும் இதர செலவுகள் அறிக்கை",
+            titleHi = "संस्थापन एवं आकस्मिक व्यय अनुसूची",
             scheduleNumber = "Schedule 9",
             rows = ecExpRows,
             totalAmount = MoneyUtils.format(line2EcExpenses)

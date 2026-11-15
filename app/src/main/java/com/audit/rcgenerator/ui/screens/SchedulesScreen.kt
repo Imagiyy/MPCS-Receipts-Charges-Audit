@@ -42,13 +42,29 @@ fun SchedulesScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var isTableView by remember { mutableStateOf(false) } // false = Portrait Card View, true = Full Schedule Table
 
-    val tabs = listOf(
-        if (isEn) "Sch 5: Debtors" else "அட்டவணை 5: கடனாளிகள்",
-        if (isEn) "Sch 6: Creditors" else "அட்டவணை 6: கடனீந்தோர்",
-        if (isEn) "Sch 1: Misc Income" else "அட்டவணை 1: இதர வரவுகள்",
-        if (isEn) "Sch 8: Trade Exp" else "அட்டவணை 8: வியாபாரச் செலவு",
-        if (isEn) "Sch 9: E&C Exp" else "அட்டவணை 9: நிர்வாகச் செலவு"
-    )
+    val tabs = when (appLanguage) {
+        AppLanguage.TAMIL -> listOf(
+            "அட்டவணை 5: கடனாளிகள்",
+            "அட்டவணை 6: கடனீந்தோர்",
+            "அட்டவணை 1: இதர வரவுகள்",
+            "அட்டவணை 8: வியாபாரச் செலவு",
+            "அட்டவணை 9: நிர்வாகச் செலவு"
+        )
+        AppLanguage.HINDI -> listOf(
+            "अनुसूची 5: देनदार",
+            "अनुसूची 6: लेनदार",
+            "अनुसूची 1: विविध आय",
+            "अनुसूची 8: व्यापार व्यय",
+            "अनुसूची 9: स्थापना व्यय"
+        )
+        AppLanguage.ENGLISH -> listOf(
+            "Sch 5: Debtors",
+            "Sch 6: Creditors",
+            "Sch 1: Misc Income",
+            "Sch 8: Trade Exp",
+            "Sch 9: E&C Exp"
+        )
+    }
 
     Column(
         modifier = modifier
@@ -140,17 +156,22 @@ fun SchedulesScreen(
         }
 
         when (selectedTab) {
-            0 -> calcResult?.debtorsSchedule?.let { ScheduleCard(schedule = it, isEn = isEn, isTableView = isTableView) }
-            1 -> calcResult?.creditorsSchedule?.let { ScheduleCard(schedule = it, isEn = isEn, isTableView = isTableView) }
-            2 -> calcResult?.miscIncomeSchedule?.let { ItemizedScheduleCard(schedule = it, isEn = isEn) }
-            3 -> calcResult?.tradeExpensesSchedule?.let { ItemizedScheduleCard(schedule = it, isEn = isEn) }
-            4 -> calcResult?.ecExpensesSchedule?.let { ItemizedScheduleCard(schedule = it, isEn = isEn) }
+            0 -> calcResult?.debtorsSchedule?.let { ScheduleCard(schedule = it, isEn = isEn, isTableView = isTableView, language = appLanguage) }
+            1 -> calcResult?.creditorsSchedule?.let { ScheduleCard(schedule = it, isEn = isEn, isTableView = isTableView, language = appLanguage) }
+            2 -> calcResult?.miscIncomeSchedule?.let { ItemizedScheduleCard(schedule = it, isEn = isEn, language = appLanguage) }
+            3 -> calcResult?.tradeExpensesSchedule?.let { ItemizedScheduleCard(schedule = it, isEn = isEn, language = appLanguage) }
+            4 -> calcResult?.ecExpensesSchedule?.let { ItemizedScheduleCard(schedule = it, isEn = isEn, language = appLanguage) }
         }
     }
 }
 
 @Composable
-fun ScheduleCard(schedule: ScheduleReport, isEn: Boolean, isTableView: Boolean) {
+fun ScheduleCard(
+    schedule: ScheduleReport,
+    isEn: Boolean,
+    isTableView: Boolean,
+    language: AppLanguage = if (isEn) AppLanguage.ENGLISH else AppLanguage.TAMIL
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -159,17 +180,17 @@ fun ScheduleCard(schedule: ScheduleReport, isEn: Boolean, isTableView: Boolean) 
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = "${schedule.scheduleNumber}: ${if (isEn) schedule.titleEn else schedule.titleTa}",
+                text = "${schedule.scheduleNumber}: ${schedule.title(language)}",
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
-                fontFamily = if (isEn) null else TamilFontFamily
+                fontFamily = if (language == AppLanguage.TAMIL) TamilFontFamily else null
             )
             Text(
-                text = if (isEn) schedule.titleTa else schedule.titleEn,
+                text = if (language == AppLanguage.TAMIL) schedule.titleEn else schedule.titleTa,
                 fontSize = 10.5.sp,
                 color = Color.Gray,
-                fontFamily = if (isEn) TamilFontFamily else null,
+                fontFamily = if (language == AppLanguage.TAMIL) null else TamilFontFamily,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
@@ -190,16 +211,16 @@ fun ScheduleCard(schedule: ScheduleReport, isEn: Boolean, isTableView: Boolean) 
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = if (isEn) row.nameEn else row.nameTa,
+                                            text = row.name(language),
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            fontFamily = if (isEn) null else TamilFontFamily
+                                            fontFamily = if (language == AppLanguage.TAMIL) TamilFontFamily else null
                                         )
                                         Text(
-                                            text = if (isEn) row.nameTa else row.nameEn,
+                                            text = if (language == AppLanguage.TAMIL) row.nameEn else row.nameTa,
                                             fontSize = 10.sp,
                                             color = Color.Gray,
-                                            fontFamily = if (isEn) TamilFontFamily else null
+                                            fontFamily = if (language == AppLanguage.TAMIL) null else TamilFontFamily
                                         )
                                     }
                                     Surface(
@@ -333,8 +354,8 @@ fun ScheduleCard(schedule: ScheduleReport, isEn: Boolean, isTableView: Boolean) 
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.width(headWidth)) {
-                                    Text(if (isEn) row.nameEn else row.nameTa, fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = if (isEn) null else TamilFontFamily)
-                                    Text(if (isEn) row.nameTa else row.nameEn, fontSize = 9.sp, color = Color.Gray, fontFamily = if (isEn) TamilFontFamily else null)
+                                    Text(row.name(language), fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = if (language == AppLanguage.TAMIL) TamilFontFamily else null)
+                                    Text(if (language == AppLanguage.TAMIL) row.nameEn else row.nameTa, fontSize = 9.sp, color = Color.Gray, fontFamily = if (language == AppLanguage.TAMIL) null else TamilFontFamily)
                                 }
                                 Text(row.openingBalance, fontSize = 10.5.sp, modifier = Modifier.width(openWidth), textAlign = TextAlign.End)
                                 Text(row.additions, fontSize = 10.5.sp, modifier = Modifier.width(addWidth), textAlign = TextAlign.End)
@@ -366,7 +387,11 @@ fun ScheduleCard(schedule: ScheduleReport, isEn: Boolean, isTableView: Boolean) 
 }
 
 @Composable
-fun ItemizedScheduleCard(schedule: ItemizedScheduleReport, isEn: Boolean) {
+fun ItemizedScheduleCard(
+    schedule: ItemizedScheduleReport,
+    isEn: Boolean,
+    language: AppLanguage = if (isEn) AppLanguage.ENGLISH else AppLanguage.TAMIL
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -375,17 +400,17 @@ fun ItemizedScheduleCard(schedule: ItemizedScheduleReport, isEn: Boolean) {
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                text = "${schedule.scheduleNumber}: ${if (isEn) schedule.titleEn else schedule.titleTa}",
+                text = "${schedule.scheduleNumber}: ${schedule.title(language)}",
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
-                fontFamily = if (isEn) null else TamilFontFamily
+                fontFamily = if (language == AppLanguage.TAMIL) TamilFontFamily else null
             )
             Text(
-                text = if (isEn) schedule.titleTa else schedule.titleEn,
+                text = if (language == AppLanguage.TAMIL) schedule.titleEn else schedule.titleTa,
                 fontSize = 10.5.sp,
                 color = Color.Gray,
-                fontFamily = if (isEn) TamilFontFamily else null,
+                fontFamily = if (language == AppLanguage.TAMIL) null else TamilFontFamily,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
@@ -418,8 +443,8 @@ fun ItemizedScheduleCard(schedule: ItemizedScheduleReport, isEn: Boolean) {
                     ) {
                         Text(row.sNo, fontSize = 10.5.sp, modifier = Modifier.width(38.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(if (isEn) row.nameEn else row.nameTa, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, fontFamily = if (isEn) null else TamilFontFamily)
-                            Text(if (isEn) row.nameTa else row.nameEn, fontSize = 9.sp, color = Color.Gray, fontFamily = if (isEn) TamilFontFamily else null)
+                            Text(row.name(language), fontSize = 11.5.sp, fontWeight = FontWeight.Medium, fontFamily = if (language == AppLanguage.TAMIL) TamilFontFamily else null)
+                            Text(if (language == AppLanguage.TAMIL) row.nameEn else row.nameTa, fontSize = 9.sp, color = Color.Gray, fontFamily = if (language == AppLanguage.TAMIL) null else TamilFontFamily)
                         }
                         Text(row.amount, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(110.dp), textAlign = TextAlign.End)
                     }

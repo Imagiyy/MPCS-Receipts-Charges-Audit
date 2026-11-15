@@ -41,6 +41,7 @@ fun DashboardScreen(
     val calcResult by viewModel.calculationResult.collectAsState()
     val validation by viewModel.validationSummary.collectAsState()
     val appLanguage by viewModel.appLanguage.collectAsState()
+    val strings = com.audit.rcgenerator.domain.model.AuditStrings.get(appLanguage)
     val isEn = appLanguage == AppLanguage.ENGLISH
 
     val context = LocalContext.current
@@ -61,17 +62,17 @@ fun DashboardScreen(
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Text(
-                    text = if (isEn) projectData.profile.societyNameEn else projectData.profile.societyNameTa,
+                    text = projectData.profile.societyName(appLanguage),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontFamily = if (isEn) null else TamilFontFamily
+                    fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null
                 )
                 Text(
-                    text = if (isEn) projectData.profile.societyNameTa else projectData.profile.societyNameEn,
+                    text = if (appLanguage == AppLanguage.TAMIL) projectData.profile.societyNameEn else projectData.profile.societyNameTa,
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                    fontFamily = if (isEn) TamilFontFamily else null
+                    fontFamily = if (appLanguage == AppLanguage.TAMIL) null else TamilFontFamily
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
@@ -79,13 +80,13 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "${if (isEn) "Code" else "குறியீடு"}: ${projectData.profile.societyCode}",
+                        text = "${strings.societyCode}: ${projectData.profile.societyCode}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        fontFamily = if (isEn) null else TamilFontFamily
+                        fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null
                     )
                     Text(
-                        text = "${if (isEn) "Year" else "ஆண்டு"}: ${projectData.profile.financialYear}",
+                        text = "${strings.financialYear}: ${projectData.profile.financialYear}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -358,32 +359,32 @@ fun DashboardScreen(
 
         // --- Quick Navigation Section ---
         Text(
-            text = if (isEn) "Audit Data Modules" else "தரவு உள்ளீடு மற்றும் அறிக்கைகள் (Modules)",
+            text = "Audit Data Modules",
             fontSize = 13.5.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
-            fontFamily = if (isEn) null else TamilFontFamily
+            fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null
         )
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NavShortcutCard(if (isEn) "Society Setup" else "சங்க விவரம்", if (isEn) "Profile Details" else "Society Setup", Icons.Default.AccountBalance, isEn, Modifier.weight(1f)) { onNavigateTo("society_setup") }
-            NavShortcutCard(if (isEn) "Milk Data" else "பால் வரவு", if (isEn) "Milk Purchase & Sales" else "Milk Data", Icons.Default.LocalDrink, isEn, Modifier.weight(1f)) { onNavigateTo("milk_data") }
+            NavShortcutCard(strings.societySetup, "Profile Details", Icons.Default.AccountBalance, isEn, Modifier.weight(1f)) { onNavigateTo("society_setup") }
+            NavShortcutCard(strings.milkData, "Milk Purchase & Sales", Icons.Default.LocalDrink, isEn, Modifier.weight(1f)) { onNavigateTo("milk_data") }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NavShortcutCard(if (isEn) "Day Book Credit" else "நாள் குறிப்பேடு வரவு", if (isEn) "Incomes & Debtors" else "Day Book Credit", Icons.Default.AddCircleOutline, isEn, Modifier.weight(1f)) { onNavigateTo("day_book_credit") }
-            NavShortcutCard(if (isEn) "Day Book Debit" else "நாள் குறிப்பேடு செலவு", if (isEn) "Expenses & Creditors" else "Day Book Debit", Icons.Default.RemoveCircleOutline, isEn, Modifier.weight(1f)) { onNavigateTo("day_book_debit") }
+            NavShortcutCard(strings.dayBookPart1, "Incomes & Debtors", Icons.Default.AddCircleOutline, isEn, Modifier.weight(1f)) { onNavigateTo("day_book_credit") }
+            NavShortcutCard(strings.dayBookPart2, "Expenses & Creditors", Icons.Default.RemoveCircleOutline, isEn, Modifier.weight(1f)) { onNavigateTo("day_book_debit") }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NavShortcutCard(if (isEn) "Union Account" else "ஒன்றியக் கணக்கு", if (isEn) "Gross, Deds & Bank" else "Union Account", Icons.Default.Business, isEn, Modifier.weight(1f)) { onNavigateTo("union_account") }
-            NavShortcutCard(if (isEn) "Bank & Cash" else "வங்கி & ரொக்கம்", if (isEn) "Passbook & Cash Book" else "Bank & Cash", Icons.Default.AccountBalanceWallet, isEn, Modifier.weight(1f)) { onNavigateTo("bank_tie_out") }
+            NavShortcutCard(strings.unionAccount, "Gross, Deds & Bank", Icons.Default.Business, isEn, Modifier.weight(1f)) { onNavigateTo("union_account") }
+            NavShortcutCard(strings.bankAndCash, "Passbook & Cash Book", Icons.Default.AccountBalanceWallet, isEn, Modifier.weight(1f)) { onNavigateTo("bank_tie_out") }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NavShortcutCard(if (isEn) "R&C Statement" else "R&C அறிக்கை", if (isEn) "Full Audit Statement" else "Full Statement", Icons.Default.Description, isEn, Modifier.weight(1f)) { onNavigateTo("rc_statement") }
-            NavShortcutCard(if (isEn) "Schedules" else "துணை அட்டவணை", if (isEn) "Schedules 1 to 9" else "Schedules", Icons.AutoMirrored.Filled.ViewList, isEn, Modifier.weight(1f)) { onNavigateTo("schedules") }
+            NavShortcutCard(strings.rcStatement, "Full Audit Statement", Icons.Default.Description, isEn, Modifier.weight(1f)) { onNavigateTo("rc_statement") }
+            NavShortcutCard(strings.schedules, "Schedules 1 to 9", Icons.AutoMirrored.Filled.ViewList, isEn, Modifier.weight(1f)) { onNavigateTo("schedules") }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NavShortcutCard(if (isEn) "Audit Checks" else "தணிக்கை சோதனைகள்", if (isEn) "10 Rules Verification" else "Audit Checks", Icons.Default.Verified, isEn, Modifier.weight(1f)) { onNavigateTo("audit_checks") }
-            NavShortcutCard(if (isEn) "Posting Rules" else "விதிகள் மேலாண்மை", if (isEn) "Ledger Mapping Rules" else "Posting Rules", Icons.Default.Settings, isEn, Modifier.weight(1f)) { onNavigateTo("posting_rules") }
+            NavShortcutCard(strings.auditChecks, "10 Rules Verification", Icons.Default.Verified, isEn, Modifier.weight(1f)) { onNavigateTo("audit_checks") }
+            NavShortcutCard(strings.postingRules, "Ledger Mapping Rules", Icons.Default.Settings, isEn, Modifier.weight(1f)) { onNavigateTo("posting_rules") }
         }
     }
 }

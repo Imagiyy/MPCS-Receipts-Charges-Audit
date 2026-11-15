@@ -3,12 +3,18 @@ package com.audit.rcgenerator.domain.model
 import kotlinx.serialization.Serializable
 import java.math.BigDecimal
 
-enum class DeductionClass(val displayNameEn: String, val displayNameTa: String) {
-    A_GOODS("Class A: Goods Supplied", "வகுப்பு A: வழங்கப்பட்ட பொருட்கள்"),
-    B_RECOVERIES("Class B: Member Recoveries", "வகுப்பு B: உறுப்பினர் மீட்புகள்"),
-    C_ADVANCE("Class C: Advance Recovery", "வகுப்பு C: ஒன்றிய முன்பணம் கழிவு"),
-    D_TAX("Class D: Tax Deduction", "வகுப்பு D: வரிப் பிடித்தம் (TDS)"),
-    E_UNCLASSIFIED("Class E: Unclassified / Incentive", "வகுப்பு E: இதர / ஊக்கத்தொகை")
+enum class DeductionClass(val displayNameEn: String, val displayNameTa: String, val displayNameHi: String) {
+    A_GOODS("Class A: Goods Supplied", "வகுப்பு A: வழங்கப்பட்ட பொருட்கள்", "वर्ग A: आपूर्ति की गई सामग्री"),
+    B_RECOVERIES("Class B: Member Recoveries", "வகுப்பு B: உறுப்பினர் மீட்புகள்", "वर्ग B: सदस्य वसूली"),
+    C_ADVANCE("Class C: Advance Recovery", "வகுப்பு C: ஒன்றிய முன்பணம் கழிவு", "वर्ग C: यूनियन अग्रिम कटौती"),
+    D_TAX("Class D: Tax Deduction", "வகுப்பு D: வரிப் பிடித்தம் (TDS)", "वर्ग D: कर कटौती (TDS)"),
+    E_UNCLASSIFIED("Class E: Unclassified / Incentive", "வகுப்பு E: இதர / ஊக்கத்தொகை", "वर्ग E: प्रोत्साहन / विविध");
+
+    fun displayName(lang: AppLanguage): String = when (lang) {
+        AppLanguage.ENGLISH -> displayNameEn
+        AppLanguage.TAMIL -> displayNameTa.ifBlank { displayNameEn }
+        AppLanguage.HINDI -> displayNameHi.ifBlank { displayNameEn }
+    }
 }
 
 @Serializable
@@ -22,9 +28,16 @@ data class UnionDeductionItem(
     val resoldToMembersAtCost: Boolean = false, // for Class A: creates Receipts 2d/2e & Payments 3b/3c
     val postsToRcDirectly: Boolean = false, // true if not already recorded in Day Book heads
     val customTargetLine: String? = null, // optional override
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val nameHi: String = ""
 ) {
     fun amountBD(): BigDecimal = MoneyUtils.of(amount)
+
+    fun displayName(lang: AppLanguage): String = when (lang) {
+        AppLanguage.ENGLISH -> nameEn
+        AppLanguage.TAMIL -> nameTa.ifBlank { nameEn }
+        AppLanguage.HINDI -> nameHi.ifBlank { nameEn }
+    }
 }
 
 @Serializable

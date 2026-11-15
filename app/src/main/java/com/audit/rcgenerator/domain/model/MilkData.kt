@@ -39,6 +39,18 @@ data class MilkData(
     }
 
     /**
+     * Local sale rate per litre = local sale amount / local sale litres
+     */
+    fun localSaleRate(): BigDecimal {
+        val litres = localSaleLitresBD()
+        return if (litres.compareTo(BigDecimal.ZERO) > 0) {
+            localSaleAmountBD().divide(litres, 4, RoundingMode.HALF_UP)
+        } else {
+            BigDecimal.ZERO
+        }
+    }
+
+    /**
      * Total milk accounted for (sales + free milk)
      */
     fun totalDisposalLitresBD(): BigDecimal {
@@ -60,13 +72,19 @@ data class MilkData(
 
     /**
      * Applicable shortage valuation rate
+     * Calculated by local sale per litre rate (fallback: average purchase rate; manual override allowed)
      */
     fun effectiveShortageRate(): BigDecimal {
         val manual = manualShortageRate?.let { MoneyUtils.of(it) }
         return if (manual != null && manual.compareTo(BigDecimal.ZERO) > 0) {
             manual
         } else {
-            averagePurchaseRate()
+            val localRate = localSaleRate()
+            if (localRate.compareTo(BigDecimal.ZERO) > 0) {
+                localRate
+            } else {
+                averagePurchaseRate()
+            }
         }
     }
 

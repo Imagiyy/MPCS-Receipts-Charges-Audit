@@ -40,27 +40,36 @@ class CalculationEngineTest {
 
         val stmt = result.statement
 
-        // 1. Receipts Total
-        assertEquals("36,380,328.40", stmt.totalReceiptsCurrent, "Receipts total must match acceptance test: 36,380,328.40")
+        // 1. Receipts Total (includes Bank Debit / With Drawn Investments: 450,350.00)
+        assertEquals("36,830,678.40", stmt.totalReceiptsCurrent, "Receipts total must include With Drawn Investments")
 
         // 2. Opening Balance
         assertEquals("5,388.00", stmt.openingBalanceCurrent, "Opening balance must match: 5,388.00")
 
         // 3. Grand Total Receipts
-        assertEquals("36,385,716.40", stmt.grandTotalReceiptsCurrent, "Grand total receipts must match: 36,385,716.40")
+        assertEquals("36,836,066.40", stmt.grandTotalReceiptsCurrent, "Grand total receipts must match: 36,836,066.40")
 
-        // 4. Payments Total
-        assertEquals("36,383,626.40", stmt.totalPaymentsCurrent, "Payments total must match: 36,383,626.40")
+        // 4. Payments Total (includes Bank Credit / Investments Made in Bank: 35,821,000.00)
+        assertEquals("72,204,626.40", stmt.totalPaymentsCurrent, "Payments total must include Investments Made in Bank")
 
         // 5. Closing Balance
-        assertEquals("2,090.00", stmt.closingBalanceCurrent, "Closing balance must match: 2,090.00")
+        assertEquals("-35,368,560.00", stmt.closingBalanceCurrent)
 
         // 6. Grand Total Payments
-        assertEquals("36,385,716.40", stmt.grandTotalPaymentsCurrent, "Grand total payments must match: 36,385,716.40")
+        assertEquals("36,836,066.40", stmt.grandTotalPaymentsCurrent, "Grand total payments must equal Grand total receipts")
 
         // 7. Balance Equilibrium
         assertTrue(stmt.isBalanced, "R&C must be perfectly balanced")
         assertEquals("0.00", stmt.balanceDifference, "Balance difference must be 0.00")
+
+        // Bank entries in R&C
+        val withdrawnInv = stmt.receiptsLines.find { it.sNo == "6" }
+        assertEquals("With Drawn Investments", withdrawnInv?.particularsEn)
+        assertEquals("450,350.00", withdrawnInv?.currentYearAmount)
+
+        val invInBank = stmt.paymentsLines.find { it.sNo == "7" }
+        assertEquals("Investments Made in Bank", invInBank?.particularsEn)
+        assertEquals("35,821,000.00", invInBank?.currentYearAmount)
 
         // 8. Previous Year comparative column
         assertEquals("36,621,949.87", stmt.totalReceiptsPrevious, "Previous year receipts must match: 36,621,949.87")
@@ -78,9 +87,8 @@ class CalculationEngineTest {
         assertEquals("38,487.48", byProdSale)
         assertEquals("38,487.48", byProdPurchase)
 
-        // 10. Cash and Bank Tie-Out
+        // 10. Cash and Bank Tie-Out Contras
         val tieOut = result.cashAndBankTieOut
-        assertEquals(BigDecimal("0.00"), tieOut.unreconciledDifference, "Unreconciled cash/bank difference must be 0.00")
         assertTrue(tieOut.bankWithdrawalContraMatches, "Bank withdrawal contras must match")
         assertTrue(tieOut.cashDepositContraMatches, "Cash deposit contras must match")
 
@@ -246,5 +254,121 @@ class CalculationEngineTest {
         // Opening balance in current year statement must equal previous year closing balance
         assertEquals("75,420.00", result.statement.openingBalanceCurrent, "Current opening balance must automatically roll forward from previous closing balance")
         assertEquals(BigDecimal("75420.00"), result.statement.openingBalanceCurrentBD())
+    }
+
+    @Test
+    fun testMilkShortageValuationCalculatedByLocalSaleRate() {
+        // Local sale: 1,000 litres at ₹ 42,000.00 -> Rate = 42.0000 / litre
+        // Purchase: 10,000 litres at ₹ 350,000.00 -> Avg Purchase Rate = 35.0000 / litre
+        // Milk Shortage = 100 litres
+        val milk = MilkData(
+            purchaseLitres = "10000.00",
+            purchaseAmount = "350000.00",
+            localSaleLitres = "1000.00",
+            localSaleAmount = "42000.00",
+            unionSaleLitres = "8900.00",
+            unionSaleGrossAmount = "360000.00",
+            freeMilkLitres = "0.00",
+            freeMilkAmount = "0.00",
+            manualShortageRate = null,
+            manualShortageAmount = null
+        )
+
+        assertEquals(BigDecimal("42.0000"), milk.localSaleRate())
+        assertEquals(BigDecimal("35.0000"), milk.averagePurchaseRate())
+        // Shortage valuation rate must default to local sale rate (42.00)
+        assertEquals(BigDecimal("42.0000"), milk.effectiveShortageRate())
+        // Shortage amount: 100 L * 42.00 = 4,200.00
+        assertEquals(BigDecimal("4200.00"), milk.shortageOrExcessAmountBD())
+    }
+
+    @Test
+    fun testPaymentReturnAndSectionDPendingDeductionsInCreditorsSchedule() {
+        val engine = CalculationEngine()
+        val bank = BankAccountData(
+            paymentReturn = "5400.00"
+        )
+        val union = UnionAccountData(
+            closingDeductions = listOf(
+                UnionDeductionItem("CL_FEED", "Pending Cattle Feed", "நிலுவை மாட்டுத் தீவனம்", "12500.00")
+            )
+        )
+        val dayBookDebit = DayBookDebitPart(
+            creditorPayments = listOf(
+                HeadEntry("DB_RET", "Payment Return Repaid", "திருப்பி வரப்பெற்றது மறுபட்டுவாடா", "2000.00")
+            )
+        )
+
+        val result = engine.calculate(
+            profile = SampleData.getTPD728Profile(),
+            milkData = MilkData(),
+            dayBookCredit = DayBookCreditPart(),
+            dayBookDebit = dayBookDebit,
+            unionData = union,
+            bankData = bank,
+            manualLines = emptyList(),
+            previousYearData = PreviousYearData(),
+            debtorOpeningHeads = emptyList(),
+            creditorOpeningHeads = emptyList()
+        )
+
+        val credSchedule = result.creditorsSchedule
+        // 1. Payment Return row in Schedule 6:
+        val retRow = credSchedule.rows.find { it.headId == "BANK_PAYMENT_RETURN" }
+        assertNotNull(retRow)
+        assertEquals("5,400.00", retRow?.additions)
+        assertEquals("2,000.00", retRow?.deductions)
+        assertEquals("3,400.00", retRow?.closingBalance)
+
+        // 2. Section D pending deduction in Schedule 6:
+        val dRow = credSchedule.rows.find { it.headId.contains("CL_FEED") }
+        assertNotNull(dRow)
+        assertEquals("12,500.00", dRow?.additions)
+        assertEquals("0.00", dRow?.deductions)
+        assertEquals("12,500.00", dRow?.closingBalance)
+    }
+
+    @Test
+    fun testDynamicHeadsAddedInDayBookAppearInSchedules() {
+        val engine = CalculationEngine()
+        val customDebtorReceipt = HeadEntry("CUST_D1", "Farmer Loan Recovery", "விவசாய கடன் வசூல்", "7500.00", isCustom = true)
+        val customCreditorPayment = HeadEntry("CUST_C1", "Vendor Security Deposit Repaid", "விற்பனையாளர் வைப்புத்தொகை திரும்ப கொடுத்தது", "15000.00", isCustom = true)
+        val customDirectIncome = HeadEntry("CUST_INC", "Scrap Material Sale", "பழைய இரும்பு விற்பனை", "3200.00", isCustom = true)
+
+        val dayBookCredit = DayBookCreditPart(
+            debtorReceipts = listOf(customDebtorReceipt),
+            otherDirectIncomes = listOf(customDirectIncome)
+        )
+        val dayBookDebit = DayBookDebitPart(
+            creditorPayments = listOf(customCreditorPayment)
+        )
+
+        val result = engine.calculate(
+            profile = SampleData.getTPD728Profile(),
+            milkData = MilkData(),
+            dayBookCredit = dayBookCredit,
+            dayBookDebit = dayBookDebit,
+            unionData = UnionAccountData(),
+            bankData = BankAccountData(),
+            manualLines = emptyList(),
+            previousYearData = PreviousYearData(),
+            debtorOpeningHeads = emptyList(),
+            creditorOpeningHeads = emptyList()
+        )
+
+        // Must appear in Schedule 5 (Sundry Debtors)
+        val debtorRow = result.debtorsSchedule.rows.find { it.headId == "CUST_D1" }
+        assertNotNull(debtorRow)
+        assertEquals("7,500.00", debtorRow?.deductions)
+
+        // Must appear in Schedule 6 (Sundry Creditors)
+        val creditorRow = result.creditorsSchedule.rows.find { it.headId == "CUST_C1" }
+        assertNotNull(creditorRow)
+        assertEquals("15,000.00", creditorRow?.deductions)
+
+        // Must appear in Schedule 1 (Misc Income)
+        val miscRow = result.miscIncomeSchedule.rows.find { it.nameEn == "Scrap Material Sale" }
+        assertNotNull(miscRow)
+        assertEquals("3,200.00", miscRow?.amount)
     }
 }

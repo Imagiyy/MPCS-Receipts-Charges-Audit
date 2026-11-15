@@ -119,7 +119,11 @@ fun RCStatementScreen(
                 onClick = { selectedTab = 0 },
                 text = {
                     Text(
-                        text = if (isEn) "Receipts" else "வரவுகள் (Receipts)",
+                        text = when (appLanguage) {
+                            AppLanguage.TAMIL -> "வரவுகள் (Receipts)"
+                            AppLanguage.HINDI -> "प्राप्तियाँ (Receipts)"
+                            AppLanguage.ENGLISH -> "Receipts"
+                        },
                         fontFamily = if (isEn) null else TamilFontFamily,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -132,7 +136,11 @@ fun RCStatementScreen(
                 onClick = { selectedTab = 1 },
                 text = {
                     Text(
-                        text = if (isEn) "Payments" else "வழங்கல்கள் (Payments)",
+                        text = when (appLanguage) {
+                            AppLanguage.TAMIL -> "வழங்கல்கள் (Payments)"
+                            AppLanguage.HINDI -> "भुगतान (Payments)"
+                            AppLanguage.ENGLISH -> "Payments"
+                        },
                         fontFamily = if (isEn) null else TamilFontFamily,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -160,7 +168,8 @@ fun RCStatementScreen(
                     grandTotalLabelEn = "Grand Total Receipts",
                     grandTotalLabelTa = "மொத்த வரவுகள் (Grand Total Receipts)",
                     isEn = isEn,
-                    isTableView = isTableView
+                    isTableView = isTableView,
+                    language = appLanguage
                 )
             } else {
                 // Payments Page
@@ -179,7 +188,8 @@ fun RCStatementScreen(
                     grandTotalLabelEn = "Grand Total Payments",
                     grandTotalLabelTa = "மொத்த வழங்கல்கள் (Grand Total Payments)",
                     isEn = isEn,
-                    isTableView = isTableView
+                    isTableView = isTableView,
+                    language = appLanguage
                 )
             }
 
@@ -245,7 +255,8 @@ fun RCTableCard(
     grandTotalLabelEn: String,
     grandTotalLabelTa: String,
     isEn: Boolean,
-    isTableView: Boolean
+    isTableView: Boolean,
+    language: AppLanguage = if (isEn) AppLanguage.ENGLISH else AppLanguage.TAMIL
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -275,11 +286,11 @@ fun RCTableCard(
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Text(
-                                    text = if (isEn) "${line.sNo}. ${line.particularsEn}" else "${line.sNo}. ${line.particularsTa}",
+                                    text = "${line.sNo}. ${line.particulars(language)}",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF2E7D32),
-                                    fontFamily = if (isEn) null else TamilFontFamily
+                                    fontFamily = if (language == AppLanguage.TAMIL) TamilFontFamily else null
                                 )
                             }
                         } else {
@@ -310,16 +321,16 @@ fun RCTableCard(
                                             Spacer(Modifier.width(8.dp))
                                             Column {
                                                 Text(
-                                                    text = if (isEn) line.particularsEn else line.particularsTa,
+                                                    text = line.particulars(language),
                                                     fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    fontFamily = if (isEn) null else TamilFontFamily
+                                                    fontFamily = if (language == AppLanguage.TAMIL) TamilFontFamily else null
                                                 )
                                                 Text(
-                                                    text = if (isEn) line.particularsTa else line.particularsEn,
+                                                    text = if (language == AppLanguage.TAMIL) line.particularsEn else line.particularsTa,
                                                     fontSize = 10.sp,
                                                     color = Color.Gray,
-                                                    fontFamily = if (isEn) TamilFontFamily else null
+                                                    fontFamily = if (language == AppLanguage.TAMIL) null else TamilFontFamily
                                                 )
                                             }
                                         }
@@ -421,11 +432,11 @@ fun RCTableCard(
                                         .padding(horizontal = 6.dp, vertical = 5.dp)
                                 ) {
                                     Text(
-                                        text = if (isEn) "${line.sNo}. ${line.particularsEn}" else "${line.sNo}. ${line.particularsTa}",
+                                        text = "${line.sNo}. ${line.particulars(language)}",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF2E7D32),
-                                        fontFamily = if (isEn) null else TamilFontFamily
+                                        fontFamily = if (language == AppLanguage.TAMIL) TamilFontFamily else null
                                     )
                                 }
                             } else {
@@ -438,8 +449,8 @@ fun RCTableCard(
                                     Text(line.sNo, fontSize = 10.5.sp, textAlign = TextAlign.Center, modifier = Modifier.width(sNoWidth))
                                     Text(line.ledgerFolio, fontSize = 10.sp, textAlign = TextAlign.Center, color = Color.Gray, modifier = Modifier.width(lfWidth))
                                     Column(modifier = Modifier.width(particularsWidth).padding(horizontal = 4.dp)) {
-                                        Text(text = if (isEn) line.particularsEn else line.particularsTa, fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = if (isEn) null else TamilFontFamily)
-                                        Text(text = if (isEn) line.particularsTa else line.particularsEn, fontSize = 9.sp, color = Color.Gray, fontFamily = if (isEn) TamilFontFamily else null)
+                                        Text(text = line.particulars(language), fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFamily = if (language == AppLanguage.TAMIL) TamilFontFamily else null)
+                                        Text(text = if (language == AppLanguage.TAMIL) line.particularsEn else line.particularsTa, fontSize = 9.sp, color = Color.Gray, fontFamily = if (language == AppLanguage.TAMIL) null else TamilFontFamily)
                                     }
                                     Text(line.scheduleNo, fontSize = 9.5.sp, textAlign = TextAlign.Center, color = Color.Gray, modifier = Modifier.width(schWidth))
                                     Text(text = line.currentYearAmount, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.width(currAmountWidth))

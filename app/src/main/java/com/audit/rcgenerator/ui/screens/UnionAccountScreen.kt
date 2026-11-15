@@ -120,6 +120,7 @@ fun UnionAccountScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(scrollState)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -258,7 +259,7 @@ fun UnionAccountScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = if (isEn) "Section B: Previous Year Receivables" else "பிரிவு B: சென்ற ஆண்டு ஒன்றிய நிலுவை (Previous Year)",
                             fontWeight = FontWeight.Bold,
@@ -369,7 +370,7 @@ fun UnionAccountScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = if (isEn) "Section C: Current Year Receivables" else "பிரிவு C: நடப்பு ஆண்டு ஒன்றிய விற்பனை & பிடித்தங்கள்",
                             fontWeight = FontWeight.Bold,
@@ -481,7 +482,7 @@ fun UnionAccountScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = if (isEn) "Section D: Closing Pending Dues" else "பிரிவு D: ஆண்டு இறுதி நிலுவை (Closing Pending Dues)",
                             fontWeight = FontWeight.Bold,

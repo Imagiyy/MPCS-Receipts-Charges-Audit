@@ -88,28 +88,29 @@ fun PostingRulesScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${rule.headCode}: ${rule.headNameTa}",
+                            text = "${rule.headCode}: ${rule.headName(appLanguage)}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = TamilFontFamily
+                            fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null
                         )
                         Text(
-                            text = rule.headNameEn,
+                            text = if (appLanguage == AppLanguage.TAMIL) rule.headNameEn else rule.headNameTa,
                             fontSize = 10.sp,
-                            color = Color.DarkGray
+                            color = Color.DarkGray,
+                            fontFamily = if (appLanguage == AppLanguage.TAMIL) null else TamilFontFamily
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "R&C இனம்: ${rule.defaultRcLine}",
+                            text = "R&C Line: ${rule.rcLine(appLanguage)}",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "தாக்கம்: ${rule.balanceEffect.displayNameTa}",
+                            text = "Effect: ${rule.balanceEffect.displayName(appLanguage)}",
                             fontSize = 10.sp,
                             color = Color.DarkGray,
-                            fontFamily = TamilFontFamily
+                            fontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null
                         )
                     }
                     Icon(

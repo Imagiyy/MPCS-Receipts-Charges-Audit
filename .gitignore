@@ -1,0 +1,21 @@
+# Gradle cache and output directories
+.gradle/
+build/
+app/build/
+desktop/build/
+desktop/launch4j-workdir/
+
+# Local SDK and configuration
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Android Studio / IntelliJ caches
+*.log
+captures/
+.externalNativeBuild
+.cxx
+
+# OS generated files
+Thumbs.db

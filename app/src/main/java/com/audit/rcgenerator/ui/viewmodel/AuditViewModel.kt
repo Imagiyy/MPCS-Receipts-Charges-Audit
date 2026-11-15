@@ -1,10 +1,10 @@
 package com.audit.rcgenerator.ui.viewmodel
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.audit.rcgenerator.data.repository.AuditProjectData
 import com.audit.rcgenerator.data.repository.AuditRepository
 import com.audit.rcgenerator.domain.engine.CalculationEngine
 import com.audit.rcgenerator.domain.engine.ValidationEngine
@@ -45,7 +45,11 @@ class AuditViewModel(private val repository: AuditRepository) : ViewModel() {
 
     fun toggleLanguage() {
         val current = appLanguage.value
-        val next = if (current == AppLanguage.TAMIL) AppLanguage.ENGLISH else AppLanguage.TAMIL
+        val next = when (current) {
+            AppLanguage.TAMIL -> AppLanguage.ENGLISH
+            AppLanguage.ENGLISH -> AppLanguage.HINDI
+            AppLanguage.HINDI -> AppLanguage.TAMIL
+        }
         repository.setAppLanguage(next)
     }
 
@@ -109,13 +113,15 @@ class AuditViewModel(private val repository: AuditRepository) : ViewModel() {
 
     fun updateDayBookCredit(credit: DayBookCreditPart) {
         val curr = projectData.value
-        repository.updateProjectData(curr.copy(dayBookCredit = credit))
+        val updated = syncCustomHeadsToPostingRules(curr.copy(dayBookCredit = credit))
+        repository.updateProjectData(updated)
         recalculate()
     }
 
     fun updateDayBookDebit(debit: DayBookDebitPart) {
         val curr = projectData.value
-        repository.updateProjectData(curr.copy(dayBookDebit = debit))
+        val updated = syncCustomHeadsToPostingRules(curr.copy(dayBookDebit = debit))
+        repository.updateProjectData(updated)
         recalculate()
     }
 
@@ -127,8 +133,60 @@ class AuditViewModel(private val repository: AuditRepository) : ViewModel() {
 
     fun updateBankData(bankData: BankAccountData) {
         val curr = projectData.value
-        repository.updateProjectData(curr.copy(bankData = bankData))
+        val updated = syncCustomHeadsToPostingRules(curr.copy(bankData = bankData))
+        repository.updateProjectData(updated)
         recalculate()
+    }
+
+    private fun syncCustomHeadsToPostingRules(project: AuditProjectData): AuditProjectData {
+        val rulesMap = project.postingRules.associateBy { it.headCode }.toMutableMap()
+        var rulesModified = false
+
+        fun addRuleIfMissing(head: HeadEntry, defaultLine: String, effect: BalanceEffect) {
+            val code = head.code.ifBlank { head.nameEn }
+            if (!rulesMap.containsKey(code)) {
+                rulesMap[code] = PostingRule(
+                    headCode = code,
+                    headNameEn = head.nameEn,
+                    headNameTa = head.nameTa,
+                    defaultRcLine = defaultLine,
+                    balanceEffect = effect,
+                    isDebtorOrCreditorLink = effect != BalanceEffect.NONE,
+                    isEditable = true
+                )
+                rulesModified = true
+            }
+        }
+
+        for (h in project.dayBookCredit.otherDirectIncomes.filter { it.isCustom }) {
+            addRuleIfMissing(h, "Receipts 1 Miscellaneous income", BalanceEffect.NONE)
+        }
+        for (h in project.dayBookCredit.debtorReceipts.filter { it.isCustom }) {
+            addRuleIfMissing(h, "Receipts 4a வரவேண்டிய இனங்கள்", BalanceEffect.REDUCES_DEBTOR)
+        }
+        for (h in project.dayBookCredit.creditorReceipts.filter { it.isCustom }) {
+            addRuleIfMissing(h, "Receipts 4b கொடுபட வேண்டியது", BalanceEffect.INCREASES_CREDITOR)
+        }
+        for (h in project.dayBookDebit.tradeExpenses.filter { it.isCustom }) {
+            addRuleIfMissing(h, "Payments 1 Trade expenses", BalanceEffect.NONE)
+        }
+        for (h in project.dayBookDebit.ecExpenses.filter { it.isCustom }) {
+            addRuleIfMissing(h, "Payments 2 Establishment expenses", BalanceEffect.NONE)
+        }
+        for (h in project.dayBookDebit.debtorPayments.filter { it.isCustom }) {
+            addRuleIfMissing(h, "Payments 5a வரவேண்டிய இனங்கள்", BalanceEffect.INCREASES_DEBTOR)
+        }
+        for (h in project.dayBookDebit.creditorPayments.filter { it.isCustom }) {
+            addRuleIfMissing(h, "Payments 5b கொடுபட வேண்டியது", BalanceEffect.REDUCES_CREDITOR)
+        }
+        for (h in project.bankData.otherCredits.filter { it.isCustom }) {
+            addRuleIfMissing(h, "Payments 7 செய்யப்பட்ட முதலீடுகள்", BalanceEffect.NONE)
+        }
+        for (h in project.bankData.otherDebits.filter { it.isCustom }) {
+            addRuleIfMissing(h, "Receipts 6 திரும்ப பெற்ற முதலீடுகள்", BalanceEffect.NONE)
+        }
+
+        return if (rulesModified) project.copy(postingRules = rulesMap.values.toList()) else project
     }
 
     fun updatePreviousYearData(prev: PreviousYearData) {
@@ -221,6 +279,38 @@ class AuditViewModel(private val repository: AuditRepository) : ViewModel() {
                 _uiMessage.value = "Excel Exported: ${file.name}"
             } catch (e: Exception) {
                 _uiMessage.value = "Excel Export Failed: ${e.message}"
+            }
+        }
+    }
+
+    fun writePdfToUri(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val calc = _calculationResult.value ?: repository.calculateCurrent()
+                val valid = _validationSummary.value ?: repository.validateCurrent(calc)
+                val pdfGenerator = PdfReportGenerator(context)
+                context.contentResolver.openOutputStream(uri)?.use { os ->
+                    pdfGenerator.writePdfToStream(os, calc, valid, projectData.value.observations, appLanguage.value)
+                }
+                _uiMessage.value = "✓ PDF saved successfully to selected location"
+            } catch (e: Exception) {
+                _uiMessage.value = "Failed to save PDF: ${e.message}"
+            }
+        }
+    }
+
+    fun writeExcelToUri(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val calc = _calculationResult.value ?: repository.calculateCurrent()
+                val valid = _validationSummary.value ?: repository.validateCurrent(calc)
+                val excelGenerator = ExcelExportGenerator(context)
+                context.contentResolver.openOutputStream(uri)?.use { os ->
+                    excelGenerator.writeExcelToStream(os, calc, valid, projectData.value.observations, appLanguage.value)
+                }
+                _uiMessage.value = "✓ Excel saved successfully to selected location"
+            } catch (e: Exception) {
+                _uiMessage.value = "Failed to save Excel: ${e.message}"
             }
         }
     }

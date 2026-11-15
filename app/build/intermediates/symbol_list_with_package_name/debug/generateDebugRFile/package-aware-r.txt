@@ -1,5 +1,0 @@
-com.audit.rcgenerator
-font noto_sans_tamil
-string app_name
-string app_name_ta
-xml file_paths

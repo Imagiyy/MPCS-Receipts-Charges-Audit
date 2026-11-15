@@ -13,10 +13,17 @@ data class RCStatementLine(
     val currentYearAmount: String,
     val previousYearAmount: String,
     val isHeader: Boolean = false,
-    val isTotalLine: Boolean = false
+    val isTotalLine: Boolean = false,
+    val particularsHi: String = ""
 ) {
     fun currentYearBD(): BigDecimal = MoneyUtils.of(currentYearAmount)
     fun previousYearBD(): BigDecimal = MoneyUtils.of(previousYearAmount)
+
+    fun particulars(lang: AppLanguage): String = when (lang) {
+        AppLanguage.ENGLISH -> particularsEn
+        AppLanguage.TAMIL -> particularsTa.ifBlank { particularsEn }
+        AppLanguage.HINDI -> particularsHi.ifBlank { particularsEn }
+    }
 }
 
 @Serializable

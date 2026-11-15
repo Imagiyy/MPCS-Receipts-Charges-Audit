@@ -2,7 +2,9 @@ package com.audit.rcgenerator
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +30,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.audit.rcgenerator.data.repository.AuditRepository
 import com.audit.rcgenerator.domain.model.AppLanguage
+import com.audit.rcgenerator.domain.model.AuditStrings
 import com.audit.rcgenerator.ui.screens.*
 import com.audit.rcgenerator.ui.theme.CooperativePrimary
 import com.audit.rcgenerator.ui.theme.RCGeneratorTheme
@@ -58,6 +61,19 @@ class MainActivity : ComponentActivity() {
 
                 var showSocietyMenu by remember { mutableStateOf(false) }
                 var showAddSocietyDialog by remember { mutableStateOf(false) }
+                var showExportDialog by remember { mutableStateOf(false) }
+
+                val pdfSaveLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.CreateDocument("application/pdf")
+                ) { uri ->
+                    uri?.let { viewModel.writePdfToUri(this@MainActivity, it) }
+                }
+
+                val excelSaveLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.CreateDocument("application/vnd.ms-excel")
+                ) { uri ->
+                    uri?.let { viewModel.writeExcelToUri(this@MainActivity, it) }
+                }
 
                 LaunchedEffect(uiMessage) {
                     uiMessage?.let {
@@ -70,6 +86,8 @@ class MainActivity : ComponentActivity() {
                 val currentRoute = navBackStackEntry?.destination?.route ?: "dashboard"
 
                 val isEn = appLanguage == AppLanguage.ENGLISH
+                val s = AuditStrings.get(appLanguage)
+                val langFontFamily = if (appLanguage == AppLanguage.TAMIL) TamilFontFamily else null
                 val drawerScrollState = rememberScrollState()
 
                 ModalNavigationDrawer(
@@ -89,9 +107,9 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.padding(horizontal = 24.dp)
                             )
                             Text(
-                                text = if (isEn) "Milk Society Audit Report Generator" else "வரவு செலவு தணிக்கை அறிக்கை",
+                                text = s.appTitle,
                                 fontSize = 12.sp,
-                                fontFamily = if (isEn) null else TamilFontFamily,
+                                fontFamily = langFontFamily,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
                             )
@@ -106,13 +124,21 @@ class MainActivity : ComponentActivity() {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (isEn) "ACTIVE SOCIETY:" else "நடப்பு சங்கம்:",
+                                    text = when (appLanguage) {
+                                        AppLanguage.ENGLISH -> "ACTIVE SOCIETY:"
+                                        AppLanguage.TAMIL -> "நடப்பு சங்கம்:"
+                                        AppLanguage.HINDI -> "सक्रिय समिति:"
+                                    },
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.Gray
                                 )
                                 Text(
-                                    text = "${societiesList.size} ${if (isEn) "Societies" else "சங்கங்கள்"}",
+                                    text = "${societiesList.size} ${when (appLanguage) {
+                                        AppLanguage.ENGLISH -> "Societies"
+                                        AppLanguage.TAMIL -> "சங்கங்கள்"
+                                        AppLanguage.HINDI -> "समितियां"
+                                    }}",
                                     fontSize = 10.sp,
                                     color = CooperativePrimary,
                                     fontWeight = FontWeight.SemiBold
@@ -139,10 +165,10 @@ class MainActivity : ComponentActivity() {
                                             fontSize = 12.5.sp
                                         )
                                         Text(
-                                            text = if (isEn) projectData.profile.societyNameEn else projectData.profile.societyNameTa,
+                                            text = projectData.profile.societyName(appLanguage),
                                             fontSize = 11.sp,
                                             maxLines = 1,
-                                            fontFamily = if (isEn) null else TamilFontFamily
+                                            fontFamily = langFontFamily
                                         )
                                     }
                                 }
@@ -151,24 +177,24 @@ class MainActivity : ComponentActivity() {
                             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                             val navItems = listOf(
-                                Triple("dashboard", if (isEn) "Dashboard" else "முகப்பு (Dashboard)", Icons.Default.Dashboard),
-                                Triple("society_setup", if (isEn) "Society Setup" else "சங்க விவரங்கள் (Setup)", Icons.Default.AccountBalance),
-                                Triple("previous_year", if (isEn) "Previous Year Data" else "கடந்த ஆண்டு (Prev Year)", Icons.Default.History),
-                                Triple("milk_data", if (isEn) "Milk Purchase & Sales" else "பால் வரவு/செலவு (Milk)", Icons.Default.LocalDrink),
-                                Triple("day_book_credit", if (isEn) "Day Book Part 1 (Credit)" else "நாள் குறிப்பேடு வரவு (Credit)", Icons.Default.AddCircleOutline),
-                                Triple("day_book_debit", if (isEn) "Day Book Part 2 (Debit)" else "நாள் குறிப்பேடு செலவு (Debit)", Icons.Default.RemoveCircleOutline),
-                                Triple("union_account", if (isEn) "Union Account & Deductions" else "ஒன்றியக் கணக்கு (Union)", Icons.Default.Business),
-                                Triple("bank_tie_out", if (isEn) "Bank & Cash Tie-out" else "வங்கி & ரொக்கம் (Bank)", Icons.Default.AccountBalanceWallet),
-                                Triple("rc_statement", if (isEn) "Full R&C Statement" else "R&C முழு அறிக்கை (Statement)", Icons.Default.Description),
-                                Triple("schedules", if (isEn) "Supporting Schedules" else "துணை அட்டவணைகள் (Schedules)", Icons.AutoMirrored.Filled.ViewList),
-                                Triple("audit_checks", if (isEn) "Audit Verification Checks" else "தணிக்கை சோதனைகள் (Checks)", Icons.Default.Verified),
-                                Triple("posting_rules", if (isEn) "Posting Rules Table" else "விதிகள் மேலாண்மை (Rules)", Icons.Default.Settings)
+                                Triple("dashboard", s.dashboard, Icons.Default.Dashboard),
+                                Triple("society_setup", s.societySetup, Icons.Default.AccountBalance),
+                                Triple("previous_year", s.previousYear, Icons.Default.History),
+                                Triple("milk_data", s.milkData, Icons.Default.LocalDrink),
+                                Triple("day_book_credit", s.dayBookPart1, Icons.Default.AddCircleOutline),
+                                Triple("day_book_debit", s.dayBookPart2, Icons.Default.RemoveCircleOutline),
+                                Triple("union_account", s.unionAccount, Icons.Default.Business),
+                                Triple("bank_tie_out", s.bankAndCash, Icons.Default.AccountBalanceWallet),
+                                Triple("rc_statement", s.rcStatement, Icons.Default.Description),
+                                Triple("schedules", s.schedules, Icons.AutoMirrored.Filled.ViewList),
+                                Triple("audit_checks", s.auditChecks, Icons.Default.Verified),
+                                Triple("posting_rules", s.postingRules, Icons.Default.Settings)
                             )
 
                             navItems.forEach { (route, label, icon) ->
                                 NavigationDrawerItem(
                                     icon = { Icon(icon, contentDescription = null) },
-                                    label = { Text(label, fontFamily = if (isEn) null else TamilFontFamily, fontSize = 12.5.sp) },
+                                    label = { Text(label, fontFamily = langFontFamily, fontSize = 12.5.sp) },
                                     selected = currentRoute == route,
                                     onClick = {
                                         navController.navigate(route) {
@@ -215,10 +241,10 @@ class MainActivity : ComponentActivity() {
                                                 )
                                             }
                                             Text(
-                                                text = getScreenTitle(currentRoute, isEn),
+                                                text = getScreenTitle(currentRoute, appLanguage),
                                                 fontSize = 11.sp,
                                                 color = Color.White.copy(alpha = 0.9f),
-                                                fontFamily = if (isEn) null else TamilFontFamily,
+                                                fontFamily = langFontFamily,
                                                 maxLines = 1,
                                                 softWrap = false,
                                                 overflow = TextOverflow.Ellipsis
@@ -231,7 +257,7 @@ class MainActivity : ComponentActivity() {
                                             onDismissRequest = { showSocietyMenu = false }
                                         ) {
                                             Text(
-                                                text = if (isEn) "SWITCH SOCIETY" else "சங்கத்தை தேர்ந்தெடுக்கவும்",
+                                                text = s.switchSociety.uppercase(),
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = Color.Gray,
@@ -248,10 +274,10 @@ class MainActivity : ComponentActivity() {
                                                                 color = if (isSelected) CooperativePrimary else Color.Black
                                                             )
                                                             Text(
-                                                                text = if (isEn) soc.profile.societyNameEn else soc.profile.societyNameTa,
+                                                                text = soc.profile.societyName(appLanguage),
                                                                 fontSize = 11.sp,
                                                                 color = Color.DarkGray,
-                                                                fontFamily = if (isEn) null else TamilFontFamily
+                                                                fontFamily = langFontFamily
                                                             )
                                                         }
                                                     },
@@ -272,10 +298,10 @@ class MainActivity : ComponentActivity() {
                                             DropdownMenuItem(
                                                 text = {
                                                     Text(
-                                                        text = if (isEn) "+ Add New Society" else "+ புதிய சங்கம் சேர்க்க",
+                                                        text = "+ ${s.addNew}",
                                                         fontWeight = FontWeight.Bold,
                                                         color = CooperativePrimary,
-                                                        fontFamily = if (isEn) null else TamilFontFamily
+                                                        fontFamily = langFontFamily
                                                     )
                                                 },
                                                 leadingIcon = {
@@ -295,26 +321,30 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 actions = {
-                                    // Language Toggle Button: English / தமிழ் (Compact)
+                                    // Language Toggle Button: 3-language cycle (தமிழ் -> English -> हिन्दी)
                                     FilledTonalButton(
                                         onClick = { viewModel.toggleLanguage() },
                                         shape = RoundedCornerShape(12.dp),
                                         colors = ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = Color.White.copy(alpha = 0.2f),
+                                            containerColor = Color.White.copy(alpha = 0.25f),
                                             contentColor = Color.White
                                         ),
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                         modifier = Modifier.height(28.dp)
                                     ) {
                                         Text(
-                                            text = if (isEn) "தமிழ்" else "ENG",
+                                            text = when (appLanguage) {
+                                                AppLanguage.TAMIL -> "தமிழ்"
+                                                AppLanguage.ENGLISH -> "ENG"
+                                                AppLanguage.HINDI -> "हिन्दी"
+                                            },
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
 
-                                    IconButton(onClick = { viewModel.exportAndSharePdf(this@MainActivity) }) {
-                                        Icon(Icons.Default.Share, contentDescription = "Share", tint = MaterialTheme.colorScheme.onPrimary)
+                                    IconButton(onClick = { showExportDialog = true }) {
+                                        Icon(Icons.Default.Share, contentDescription = "Export / Share", tint = MaterialTheme.colorScheme.onPrimary)
                                     }
                                 },
                                 colors = TopAppBarDefaults.topAppBarColors(
@@ -493,25 +523,135 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
+
+                if (showExportDialog) {
+                    val codeClean = projectData.profile.societyCode.replace(" ", "_")
+                    val fyClean = projectData.profile.financialYear.replace("-", "_")
+                    AlertDialog(
+                        onDismissRequest = { showExportDialog = false },
+                        title = {
+                            Text(
+                                text = s.exportReport,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = langFontFamily
+                            )
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = when (appLanguage) {
+                                        AppLanguage.ENGLISH -> "Choose how you want to save or share the official audit statement:"
+                                        AppLanguage.TAMIL -> "தணிக்கை அறிக்கையை சாதனத்தில் சேமிக்க அல்லது செயலிகளுக்கு பகிர விருப்பத்தைத் தேர்ந்தெடுக்கவும்:"
+                                        AppLanguage.HINDI -> "आधिकारिक लेखा परीक्षा विवरण को सहेजने अथवा साझा करने का विकल्प चुनें:"
+                                    },
+                                    fontSize = 12.5.sp,
+                                    fontFamily = langFontFamily
+                                )
+                                HorizontalDivider()
+
+                                // Option 1: Save PDF to Device / Google Drive (SAF location picker)
+                                OutlinedButton(
+                                    onClick = {
+                                        showExportDialog = false
+                                        pdfSaveLauncher.launch("RC_Statement_${codeClean}_${fyClean}.pdf")
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = s.savePdfToDevice,
+                                        fontFamily = langFontFamily,
+                                        fontSize = 12.5.sp
+                                    )
+                                }
+
+                                // Option 2: Save Excel (.xls) to Device / Google Drive
+                                OutlinedButton(
+                                    onClick = {
+                                        showExportDialog = false
+                                        excelSaveLauncher.launch("RC_Statement_${codeClean}_${fyClean}.xls")
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = s.saveExcelToDevice,
+                                        fontFamily = langFontFamily,
+                                        fontSize = 12.5.sp
+                                    )
+                                }
+
+                                // Option 3: Share PDF with other apps (WhatsApp, Gmail, etc.)
+                                Button(
+                                    onClick = {
+                                        showExportDialog = false
+                                        viewModel.exportAndSharePdf(this@MainActivity)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = when (appLanguage) {
+                                            AppLanguage.ENGLISH -> "Share PDF to Apps (WhatsApp, Gmail...)"
+                                            AppLanguage.TAMIL -> "செயலிகளுக்கு PDF பகிர் (Share PDF)"
+                                            AppLanguage.HINDI -> "ऐप्स में PDF साझा करें (WhatsApp, Gmail...)"
+                                        },
+                                        fontFamily = langFontFamily,
+                                        fontSize = 12.5.sp
+                                    )
+                                }
+
+                                // Option 4: Share Excel with other apps
+                                TextButton(
+                                    onClick = {
+                                        showExportDialog = false
+                                        viewModel.exportAndShareExcel(this@MainActivity)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = when (appLanguage) {
+                                            AppLanguage.ENGLISH -> "Share Excel (.xls) to Apps"
+                                            AppLanguage.TAMIL -> "செயலிகளுக்கு Excel பகிர் (Share Excel)"
+                                            AppLanguage.HINDI -> "ऐप्स में एक्सेल साझा करें"
+                                        },
+                                        fontFamily = langFontFamily,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {},
+                        dismissButton = {
+                            TextButton(onClick = { showExportDialog = false }) {
+                                Text(s.cancel, fontFamily = langFontFamily)
+                            }
+                        }
+                    )
+                }
             }
         }
     }
 
-    private fun getScreenTitle(route: String, isEn: Boolean): String {
+    private fun getScreenTitle(route: String, lang: AppLanguage): String {
+        val s = AuditStrings.get(lang)
         return when (route) {
-            "dashboard" -> if (isEn) "Dashboard" else "முகப்பு"
-            "society_setup" -> if (isEn) "Society Setup" else "சங்க விவரங்கள்"
-            "previous_year" -> if (isEn) "Previous Year Data" else "கடந்த ஆண்டு ஒப்பீடு"
-            "milk_data" -> if (isEn) "Milk Purchase & Sales" else "பால் வரவு செலவு"
-            "day_book_credit" -> if (isEn) "Day Book Credit (Part 1)" else "நாள் குறிப்பேடு வரவு"
-            "day_book_debit" -> if (isEn) "Day Book Debit (Part 2)" else "நாள் குறிப்பேடு செலவு"
-            "union_account" -> if (isEn) "Union Account" else "ஒன்றியக் கணக்கு"
-            "bank_tie_out" -> if (isEn) "Bank & Cash" else "வங்கி & ரொக்கம்"
-            "rc_statement" -> if (isEn) "R&C Full Statement" else "R&C முழு அறிக்கை"
-            "schedules" -> if (isEn) "Supporting Schedules" else "துணை அட்டவணைகள்"
-            "audit_checks" -> if (isEn) "Audit Verification Checks" else "தணிக்கை சோதனைகள்"
-            "posting_rules" -> if (isEn) "Posting Rules Table" else "விதிகள் மேலாண்மை"
-            else -> "R&C Generator"
+            "dashboard" -> s.dashboard
+            "society_setup" -> s.societySetup
+            "previous_year" -> s.previousYear
+            "milk_data" -> s.milkData
+            "day_book_credit" -> s.dayBookPart1
+            "day_book_debit" -> s.dayBookPart2
+            "union_account" -> s.unionAccount
+            "bank_tie_out" -> s.bankAndCash
+            "rc_statement" -> s.rcStatement
+            "schedules" -> s.schedules
+            "audit_checks" -> s.auditChecks
+            "posting_rules" -> s.postingRules
+            else -> s.rAndCGenerator
         }
     }
 }
