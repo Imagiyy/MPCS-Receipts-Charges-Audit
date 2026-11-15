@@ -121,7 +121,6 @@ fun RCStatementScreen(
                     Text(
                         text = when (appLanguage) {
                             AppLanguage.TAMIL -> "வரவுகள் (Receipts)"
-                            AppLanguage.HINDI -> "प्राप्तियाँ (Receipts)"
                             AppLanguage.ENGLISH -> "Receipts"
                         },
                         fontFamily = if (isEn) null else TamilFontFamily,
@@ -138,7 +137,6 @@ fun RCStatementScreen(
                     Text(
                         text = when (appLanguage) {
                             AppLanguage.TAMIL -> "வழங்கல்கள் (Payments)"
-                            AppLanguage.HINDI -> "भुगतान (Payments)"
                             AppLanguage.ENGLISH -> "Payments"
                         },
                         fontFamily = if (isEn) null else TamilFontFamily,

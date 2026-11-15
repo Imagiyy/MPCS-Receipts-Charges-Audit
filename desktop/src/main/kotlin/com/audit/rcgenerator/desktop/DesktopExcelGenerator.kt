@@ -89,21 +89,20 @@ object DesktopExcelGenerator {
    <Column ss:Width="120"/>
    <Column ss:Width="120"/>
    <Row>
-    <Cell ss:MergeAcross="7" ss:StyleID="HeaderStyle"><Data ss:Type="String">${escapeXml(profile.societyNameTa)} | ${escapeXml(profile.societyNameEn)} | ${escapeXml(profile.societyNameHi)}</Data></Cell>
+    <Cell ss:MergeAcross="6" ss:StyleID="HeaderStyle"><Data ss:Type="String">${escapeXml(profile.societyNameTa)} | ${escapeXml(profile.societyNameEn)}</Data></Cell>
    </Row>
    <Row>
     <Cell ss:MergeAcross="7" ss:StyleID="SubHeaderStyle"><Data ss:Type="String">Receipts &amp; Charges Audit Statement | Financial Year: ${escapeXml(profile.financialYear)}</Data></Cell>
    </Row>
    <Row><Cell><Data ss:Type="String"></Data></Cell></Row>
    <Row>
-    <Cell ss:MergeAcross="7" ss:StyleID="SubHeaderStyle"><Data ss:Type="String">வரவுகள் / प्राप्तियाँ (RECEIPTS)</Data></Cell>
+    <Cell ss:MergeAcross="7" ss:StyleID="SubHeaderStyle"><Data ss:Type="String">வரவுகள் (RECEIPTS)</Data></Cell>
    </Row>
    <Row ss:StyleID="BoldStyle">
     <Cell><Data ss:Type="String">S.No</Data></Cell>
     <Cell><Data ss:Type="String">L.F.</Data></Cell>
     <Cell><Data ss:Type="String">Particulars (Tamil)</Data></Cell>
     <Cell><Data ss:Type="String">Particulars (English)</Data></Cell>
-    <Cell><Data ss:Type="String">Particulars (Hindi)</Data></Cell>
     <Cell><Data ss:Type="String">Schedule</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Current Year (₹)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Previous Year (₹)</Data></Cell>
@@ -115,7 +114,6 @@ object DesktopExcelGenerator {
     <Cell><Data ss:Type="String">${escapeXml(l.ledgerFolio)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(l.particularsTa)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(l.particularsEn)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(l.particularsHi)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(l.scheduleNo)}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="${if (l.isHeader) "String" else "Number"}">${if (l.isHeader) "" else l.currentYearBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="${if (l.isHeader) "String" else "Number"}">${if (l.isHeader) "" else l.previousYearBD()}</Data></Cell>
@@ -123,30 +121,29 @@ object DesktopExcelGenerator {
 """)
         }
         sb.append("""   <Row ss:StyleID="BoldStyle">
-    <Cell ss:MergeAcross="5"><Data ss:Type="String">மொத்த வரவு / कुल प्राप्तियाँ (Total Receipts)</Data></Cell>
+    <Cell ss:MergeAcross="5"><Data ss:Type="String">மொத்த வரவு (Total Receipts)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${stmt.totalReceiptsCurrentBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${MoneyUtils.of(stmt.totalReceiptsPrevious)}</Data></Cell>
    </Row>
    <Row ss:StyleID="BoldStyle">
-    <Cell ss:MergeAcross="5"><Data ss:Type="String">தொடக்க இருப்பு / प्रारंभिक शेष (Opening Balance)</Data></Cell>
+    <Cell ss:MergeAcross="5"><Data ss:Type="String">தொடக்க இருப்பு (Opening Balance)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${stmt.openingBalanceCurrentBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${MoneyUtils.of(stmt.openingBalancePrevious)}</Data></Cell>
    </Row>
    <Row ss:StyleID="HeaderStyle">
-    <Cell ss:MergeAcross="5"><Data ss:Type="String">மொத்த வரவுகள் / कुल योग (Grand Total Receipts)</Data></Cell>
+    <Cell ss:MergeAcross="5"><Data ss:Type="String">மொத்த வரவுகள் (Grand Total Receipts)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${stmt.grandTotalReceiptsCurrentBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${MoneyUtils.of(stmt.grandTotalReceiptsPrevious)}</Data></Cell>
    </Row>
    <Row><Cell><Data ss:Type="String"></Data></Cell></Row>
    <Row>
-    <Cell ss:MergeAcross="7" ss:StyleID="SubHeaderStyle"><Data ss:Type="String">வழங்கல்கள் / செலவுகள் / भुगतान (PAYMENTS)</Data></Cell>
+    <Cell ss:MergeAcross="7" ss:StyleID="SubHeaderStyle"><Data ss:Type="String">வழங்கல்கள் / செலவுகள் (PAYMENTS)</Data></Cell>
    </Row>
    <Row ss:StyleID="BoldStyle">
     <Cell><Data ss:Type="String">S.No</Data></Cell>
     <Cell><Data ss:Type="String">L.F.</Data></Cell>
     <Cell><Data ss:Type="String">Particulars (Tamil)</Data></Cell>
     <Cell><Data ss:Type="String">Particulars (English)</Data></Cell>
-    <Cell><Data ss:Type="String">Particulars (Hindi)</Data></Cell>
     <Cell><Data ss:Type="String">Schedule</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Current Year (₹)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Previous Year (₹)</Data></Cell>
@@ -158,7 +155,6 @@ object DesktopExcelGenerator {
     <Cell><Data ss:Type="String">${escapeXml(l.ledgerFolio)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(l.particularsTa)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(l.particularsEn)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(l.particularsHi)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(l.scheduleNo)}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="${if (l.isHeader) "String" else "Number"}">${if (l.isHeader) "" else l.currentYearBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="${if (l.isHeader) "String" else "Number"}">${if (l.isHeader) "" else l.previousYearBD()}</Data></Cell>
@@ -166,17 +162,17 @@ object DesktopExcelGenerator {
 """)
         }
         sb.append("""   <Row ss:StyleID="BoldStyle">
-    <Cell ss:MergeAcross="5"><Data ss:Type="String">மொத்த செலவு / कुल भुगतान (Total Payments)</Data></Cell>
+    <Cell ss:MergeAcross="5"><Data ss:Type="String">மொத்த செலவு (Total Payments)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${stmt.totalPaymentsCurrentBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${MoneyUtils.of(stmt.totalPaymentsPrevious)}</Data></Cell>
    </Row>
    <Row ss:StyleID="BoldStyle">
-    <Cell ss:MergeAcross="5"><Data ss:Type="String">இறுதி இருப்பு / अंतिम शेष (Closing Balance)</Data></Cell>
+    <Cell ss:MergeAcross="5"><Data ss:Type="String">இறுதி இருப்பு (Closing Balance)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${stmt.closingBalanceCurrentBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${MoneyUtils.of(stmt.closingBalancePrevious)}</Data></Cell>
    </Row>
    <Row ss:StyleID="HeaderStyle">
-    <Cell ss:MergeAcross="5"><Data ss:Type="String">மொத்த செலவுகள் / कुल योग (Grand Total Payments)</Data></Cell>
+    <Cell ss:MergeAcross="5"><Data ss:Type="String">மொத்த செலவுகள் (Grand Total Payments)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${stmt.grandTotalPaymentsCurrentBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${MoneyUtils.of(stmt.grandTotalPaymentsPrevious)}</Data></Cell>
    </Row>
@@ -195,12 +191,11 @@ object DesktopExcelGenerator {
    <Column ss:Width="110"/>
    <Column ss:Width="110"/>
    <Row>
-    <Cell ss:MergeAcross="6" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 5: Sundry Debtors (வரவேண்டிய இனங்கள் / विविध देनदार)</Data></Cell>
+    <Cell ss:MergeAcross="6" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 5: Sundry Debtors (வரவேண்டிய இனங்கள்)</Data></Cell>
    </Row>
    <Row ss:StyleID="BoldStyle">
     <Cell><Data ss:Type="String">Account Head (Tamil)</Data></Cell>
     <Cell><Data ss:Type="String">Account Head (English)</Data></Cell>
-    <Cell><Data ss:Type="String">Account Head (Hindi)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Opening (₹)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Additions (₹)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Collections (₹)</Data></Cell>
@@ -211,7 +206,6 @@ object DesktopExcelGenerator {
             sb.append("""   <Row>
     <Cell><Data ss:Type="String">${escapeXml(r.nameTa)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(r.nameEn)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(r.nameHi)}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.openingBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.additionsBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.deductionsBD()}</Data></Cell>
@@ -228,12 +222,11 @@ object DesktopExcelGenerator {
    </Row>
    <Row><Cell><Data ss:Type="String"></Data></Cell></Row>
    <Row>
-    <Cell ss:MergeAcross="6" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 6: Sundry Creditors (கொடுபட வேண்டியது / विविध लेनदार)</Data></Cell>
+    <Cell ss:MergeAcross="6" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 6: Sundry Creditors (கொடுபட வேண்டியது)</Data></Cell>
    </Row>
    <Row ss:StyleID="BoldStyle">
     <Cell><Data ss:Type="String">Account Head (Tamil)</Data></Cell>
     <Cell><Data ss:Type="String">Account Head (English)</Data></Cell>
-    <Cell><Data ss:Type="String">Account Head (Hindi)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Opening (₹)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Additions (₹)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Payments (₹)</Data></Cell>
@@ -244,7 +237,6 @@ object DesktopExcelGenerator {
             sb.append("""   <Row>
     <Cell><Data ss:Type="String">${escapeXml(r.nameTa)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(r.nameEn)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(r.nameHi)}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.openingBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.additionsBD()}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.deductionsBD()}</Data></Cell>
@@ -272,13 +264,12 @@ object DesktopExcelGenerator {
    <Column ss:Width="180"/>
    <Column ss:Width="120"/>
    <Row>
-    <Cell ss:MergeAcross="4" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 1: Miscellaneous Income (இதர வரவுகள் / विविध आय)</Data></Cell>
+    <Cell ss:MergeAcross="4" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 1: Miscellaneous Income (இதர வரவுகள்)</Data></Cell>
    </Row>
    <Row ss:StyleID="BoldStyle">
     <Cell><Data ss:Type="String">S.No</Data></Cell>
     <Cell><Data ss:Type="String">Particulars (Tamil)</Data></Cell>
     <Cell><Data ss:Type="String">Particulars (English)</Data></Cell>
-    <Cell><Data ss:Type="String">Particulars (Hindi)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Amount (₹)</Data></Cell>
    </Row>
 """)
@@ -287,7 +278,6 @@ object DesktopExcelGenerator {
     <Cell><Data ss:Type="String">${escapeXml(r.sNo)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(r.nameTa)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(r.nameEn)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(r.nameHi)}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.amountBD()}</Data></Cell>
    </Row>
 """)
@@ -298,13 +288,12 @@ object DesktopExcelGenerator {
    </Row>
    <Row><Cell><Data ss:Type="String"></Data></Cell></Row>
    <Row>
-    <Cell ss:MergeAcross="4" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 8: Trade Expenses (வியாபாரச் செலவுகள் / व्यापार व्यय)</Data></Cell>
+    <Cell ss:MergeAcross="4" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 8: Trade Expenses (வியாபாரச் செலவுகள்)</Data></Cell>
    </Row>
    <Row ss:StyleID="BoldStyle">
     <Cell><Data ss:Type="String">S.No</Data></Cell>
     <Cell><Data ss:Type="String">Particulars (Tamil)</Data></Cell>
     <Cell><Data ss:Type="String">Particulars (English)</Data></Cell>
-    <Cell><Data ss:Type="String">Particulars (Hindi)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Amount (₹)</Data></Cell>
    </Row>
 """)
@@ -313,7 +302,6 @@ object DesktopExcelGenerator {
     <Cell><Data ss:Type="String">${escapeXml(r.sNo)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(r.nameTa)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(r.nameEn)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(r.nameHi)}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.amountBD()}</Data></Cell>
    </Row>
 """)
@@ -324,13 +312,12 @@ object DesktopExcelGenerator {
    </Row>
    <Row><Cell><Data ss:Type="String"></Data></Cell></Row>
    <Row>
-    <Cell ss:MergeAcross="4" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 9: Establishment &amp; Contingencies (நிர்வாகச் செலவுகள் / स्थापना व्यय)</Data></Cell>
+    <Cell ss:MergeAcross="4" ss:StyleID="HeaderStyle"><Data ss:Type="String">Schedule 9: Establishment &amp; Contingencies (நிர்வாகச் செலவுகள்)</Data></Cell>
    </Row>
    <Row ss:StyleID="BoldStyle">
     <Cell><Data ss:Type="String">S.No</Data></Cell>
     <Cell><Data ss:Type="String">Particulars (Tamil)</Data></Cell>
     <Cell><Data ss:Type="String">Particulars (English)</Data></Cell>
-    <Cell><Data ss:Type="String">Particulars (Hindi)</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="String">Amount (₹)</Data></Cell>
    </Row>
 """)
@@ -339,7 +326,6 @@ object DesktopExcelGenerator {
     <Cell><Data ss:Type="String">${escapeXml(r.sNo)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(r.nameTa)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(r.nameEn)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(r.nameHi)}</Data></Cell>
     <Cell ss:StyleID="CurrencyStyle"><Data ss:Type="Number">${r.amountBD()}</Data></Cell>
    </Row>
 """)
@@ -369,7 +355,6 @@ object DesktopExcelGenerator {
     <Cell><Data ss:Type="String">Status</Data></Cell>
     <Cell><Data ss:Type="String">Rule Name (Tamil)</Data></Cell>
     <Cell><Data ss:Type="String">Rule Name (English)</Data></Cell>
-    <Cell><Data ss:Type="String">Rule Name (Hindi)</Data></Cell>
     <Cell><Data ss:Type="String">Audit Verification Result Details</Data></Cell>
    </Row>
 """)
@@ -380,7 +365,6 @@ object DesktopExcelGenerator {
     <Cell ss:StyleID="$statusStyle"><Data ss:Type="String">${c.status.name}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(c.ruleNameTa)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(c.ruleNameEn)}</Data></Cell>
-    <Cell><Data ss:Type="String">${escapeXml(c.ruleNameHi)}</Data></Cell>
     <Cell><Data ss:Type="String">${escapeXml(c.details(language))}</Data></Cell>
    </Row>
 """)

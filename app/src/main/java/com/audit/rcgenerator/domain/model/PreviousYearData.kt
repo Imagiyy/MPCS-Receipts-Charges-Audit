@@ -8,15 +8,13 @@ data class PreviousYearLine(
     val lineKey: String,
     val nameEn: String,
     val nameTa: String,
-    val amount: String = "0.00",
-    val nameHi: String = ""
+    val amount: String = "0.00"
 ) {
     fun amountBD(): BigDecimal = MoneyUtils.of(amount)
 
     fun displayName(lang: AppLanguage): String = when (lang) {
         AppLanguage.ENGLISH -> nameEn
         AppLanguage.TAMIL -> nameTa.ifBlank { nameEn }
-        AppLanguage.HINDI -> nameHi.ifBlank { nameEn }
     }
 }
 
@@ -39,4 +37,3 @@ data class PreviousYearData(
     fun grandTotalReceiptsBD(): BigDecimal = MoneyUtils.of(grandTotalReceipts)
     fun grandTotalPaymentsBD(): BigDecimal = MoneyUtils.of(grandTotalPayments)
 }
-

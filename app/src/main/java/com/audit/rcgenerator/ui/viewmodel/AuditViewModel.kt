@@ -47,8 +47,7 @@ class AuditViewModel(private val repository: AuditRepository) : ViewModel() {
         val current = appLanguage.value
         val next = when (current) {
             AppLanguage.TAMIL -> AppLanguage.ENGLISH
-            AppLanguage.ENGLISH -> AppLanguage.HINDI
-            AppLanguage.HINDI -> AppLanguage.TAMIL
+            AppLanguage.ENGLISH -> AppLanguage.TAMIL
         }
         repository.setAppLanguage(next)
     }

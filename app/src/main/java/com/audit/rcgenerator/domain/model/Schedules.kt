@@ -12,8 +12,7 @@ data class LedgerRollForwardRow(
     val additions: String = "0.00",
     val deductions: String = "0.00",
     val closingBalance: String = "0.00",
-    val isDebtor: Boolean, // true = Debtor (வரவேண்டியவை), false = Creditor (கொடுபட வேண்டியவை)
-    val nameHi: String = ""
+    val isDebtor: Boolean // true = Debtor (வரவேண்டியவை), false = Creditor (கொடுபட வேண்டியவை)
 ) {
     fun openingBD(): BigDecimal = MoneyUtils.of(openingBalance)
     fun additionsBD(): BigDecimal = MoneyUtils.of(additions)
@@ -23,7 +22,6 @@ data class LedgerRollForwardRow(
     fun name(lang: AppLanguage): String = when (lang) {
         AppLanguage.ENGLISH -> nameEn
         AppLanguage.TAMIL -> nameTa.ifBlank { nameEn }
-        AppLanguage.HINDI -> nameHi.ifBlank { nameEn }
     }
 }
 
@@ -36,8 +34,7 @@ data class ScheduleReport(
     val totalOpening: String,
     val totalAdditions: String,
     val totalDeductions: String,
-    val totalClosing: String,
-    val titleHi: String = ""
+    val totalClosing: String
 ) {
     fun totalOpeningBD(): BigDecimal = MoneyUtils.of(totalOpening)
     fun totalAdditionsBD(): BigDecimal = MoneyUtils.of(totalAdditions)
@@ -47,7 +44,6 @@ data class ScheduleReport(
     fun title(lang: AppLanguage): String = when (lang) {
         AppLanguage.ENGLISH -> titleEn
         AppLanguage.TAMIL -> titleTa.ifBlank { titleEn }
-        AppLanguage.HINDI -> titleHi.ifBlank { titleEn }
     }
 }
 
@@ -56,15 +52,13 @@ data class ItemizedScheduleRow(
     val sNo: String,
     val nameEn: String,
     val nameTa: String,
-    val amount: String = "0.00",
-    val nameHi: String = ""
+    val amount: String = "0.00"
 ) {
     fun amountBD(): BigDecimal = MoneyUtils.of(amount)
 
     fun name(lang: AppLanguage): String = when (lang) {
         AppLanguage.ENGLISH -> nameEn
         AppLanguage.TAMIL -> nameTa.ifBlank { nameEn }
-        AppLanguage.HINDI -> nameHi.ifBlank { nameEn }
     }
 }
 
@@ -74,15 +68,13 @@ data class ItemizedScheduleReport(
     val titleTa: String,
     val scheduleNumber: String,
     val rows: List<ItemizedScheduleRow>,
-    val totalAmount: String,
-    val titleHi: String = ""
+    val totalAmount: String
 ) {
     fun totalAmountBD(): BigDecimal = MoneyUtils.of(totalAmount)
 
     fun title(lang: AppLanguage): String = when (lang) {
         AppLanguage.ENGLISH -> titleEn
         AppLanguage.TAMIL -> titleTa.ifBlank { titleEn }
-        AppLanguage.HINDI -> titleHi.ifBlank { titleEn }
     }
 }
 

@@ -34,7 +34,6 @@ class AuditRepository(private val context: Context) {
     private val _appLanguage = MutableStateFlow(
         when (_container.value.appLanguage) {
             "ENGLISH" -> AppLanguage.ENGLISH
-            "HINDI" -> AppLanguage.HINDI
             else -> AppLanguage.TAMIL
         }
     )

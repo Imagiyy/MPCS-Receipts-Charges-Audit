@@ -25,21 +25,12 @@ class PdfReportGenerator(private val context: Context) {
         }
     }
 
-    private val devanagariTypeface: Typeface by lazy {
-        try {
-            Typeface.createFromAsset(context.assets, "fonts/NotoSansDevanagari.ttf")
-        } catch (_: Exception) {
-            Typeface.DEFAULT
-        }
-    }
-
     private var typeface: Typeface = Typeface.DEFAULT
     private var boldTypeface: Typeface = Typeface.DEFAULT
 
     private fun getReportTypeface(lang: AppLanguage, isBold: Boolean): Typeface {
         val base = when (lang) {
             AppLanguage.TAMIL -> tamilTypeface
-            AppLanguage.HINDI -> devanagariTypeface
             AppLanguage.ENGLISH -> Typeface.SANS_SERIF
         }
         return if (isBold) Typeface.create(base, Typeface.BOLD) else base
@@ -97,7 +88,6 @@ class PdfReportGenerator(private val context: Context) {
 
         val p1Title = when (language) {
             AppLanguage.TAMIL -> "வரவு செலவு கணக்கு அறிக்கை (Receipts & Charges Audit Statement)"
-            AppLanguage.HINDI -> "प्राप्ति एवं व्यय लेखा परीक्षा विवरण (Receipts & Charges Audit Statement)"
             AppLanguage.ENGLISH -> "Receipts & Charges Audit Statement"
         }
 
@@ -122,12 +112,10 @@ class PdfReportGenerator(private val context: Context) {
         paint.color = Color.parseColor("#1B5E20")
         val recTitle = when (language) {
             AppLanguage.TAMIL -> "வரவுகள் (RECEIPTS)"
-            AppLanguage.HINDI -> "प्राप्तियाँ (RECEIPTS)"
             AppLanguage.ENGLISH -> "RECEIPTS"
         }
         val payTitle = when (language) {
             AppLanguage.TAMIL -> "வழங்கல்கள் / செலவுகள் (PAYMENTS)"
-            AppLanguage.HINDI -> "भुगतान / व्यय (PAYMENTS)"
             AppLanguage.ENGLISH -> "PAYMENTS / CHARGES"
         }
         canvas1.drawText(recTitle, leftX, y, paint)
@@ -144,17 +132,14 @@ class PdfReportGenerator(private val context: Context) {
 
         val totRecLbl = when (language) {
             AppLanguage.TAMIL -> "மொத்த வரவு (Total Receipts)"
-            AppLanguage.HINDI -> "कुल प्राप्तियाँ (Total Receipts)"
             AppLanguage.ENGLISH -> "Total Receipts"
         }
         val obRecLbl = when (language) {
             AppLanguage.TAMIL -> "தொடக்க இருப்பு (Opening Balance)"
-            AppLanguage.HINDI -> "प्रारंभिक शेष (Opening Balance)"
             AppLanguage.ENGLISH -> "Opening Balance"
         }
         val gtRecLbl = when (language) {
             AppLanguage.TAMIL -> "மொத்தம் (Grand Total Receipts)"
-            AppLanguage.HINDI -> "कुल योग (Grand Total Receipts)"
             AppLanguage.ENGLISH -> "Grand Total Receipts"
         }
 
@@ -168,17 +153,14 @@ class PdfReportGenerator(private val context: Context) {
 
         val totPayLbl = when (language) {
             AppLanguage.TAMIL -> "மொத்த செலவு (Total Payments)"
-            AppLanguage.HINDI -> "कुल भुगतान (Total Payments)"
             AppLanguage.ENGLISH -> "Total Payments"
         }
         val cbPayLbl = when (language) {
             AppLanguage.TAMIL -> "இறுதி இருப்பு (Closing Balance)"
-            AppLanguage.HINDI -> "अंतिम शेष (Closing Balance)"
             AppLanguage.ENGLISH -> "Closing Balance"
         }
         val gtPayLbl = when (language) {
             AppLanguage.TAMIL -> "மொத்தம் (Grand Total Payments)"
-            AppLanguage.HINDI -> "कुल योग (Grand Total Payments)"
             AppLanguage.ENGLISH -> "Grand Total Payments"
         }
 
@@ -197,7 +179,6 @@ class PdfReportGenerator(private val context: Context) {
             paint.color = Color.parseColor("#2E7D32")
             val balMsg = when (language) {
                 AppLanguage.TAMIL -> "✓ சமநிலை சரிபார்க்கப்பட்டது: வரவுகள் + தொடக்க இருப்பு = செலவுகள் + இறுதி இருப்பு (BALANCED: ₹ ${calcResult.statement.grandTotalReceiptsCurrent})"
-                AppLanguage.HINDI -> "✓ संतुलित: कुल प्राप्तियाँ + प्रारंभिक शेष = कुल भुगतान + अंतिम शेष (BALANCED: ₹ ${calcResult.statement.grandTotalReceiptsCurrent})"
                 AppLanguage.ENGLISH -> "✓ BALANCED: Total Receipts + Opening = Total Payments + Closing (₹ ${calcResult.statement.grandTotalReceiptsCurrent})"
             }
             canvas1.drawText(balMsg, leftX, stampY, paint)
@@ -205,7 +186,6 @@ class PdfReportGenerator(private val context: Context) {
             paint.color = Color.RED
             val unbalMsg = when (language) {
                 AppLanguage.TAMIL -> "✗ சமநிலை இல்லை! வித்தியாசம் (UNBALANCED): ₹ ${calcResult.statement.balanceDifference}"
-                AppLanguage.HINDI -> "✗ असंतुलित! अंतर (UNBALANCED): ₹ ${calcResult.statement.balanceDifference}"
                 AppLanguage.ENGLISH -> "✗ UNBALANCED! Difference: ₹ ${calcResult.statement.balanceDifference}"
             }
             canvas1.drawText(unbalMsg, leftX, stampY, paint)
@@ -221,7 +201,6 @@ class PdfReportGenerator(private val context: Context) {
 
         val p2Title = when (language) {
             AppLanguage.TAMIL -> "அட்டவணை 5 & 6: நிலுவைகள் அறிக்கை (Sundry Schedules)"
-            AppLanguage.HINDI -> "अनुसूची 5 एवं 6: विविध देनदार एवं लेनदार रोल-फॉरवर्ड (Sundry Schedules)"
             AppLanguage.ENGLISH -> "Schedules 5 & 6: Debtors & Creditors Roll-Forward"
         }
 
@@ -242,7 +221,6 @@ class PdfReportGenerator(private val context: Context) {
 
         val p3Title = when (language) {
             AppLanguage.TAMIL -> "துணை அட்டவணைகள் 1, 8 & 9 (வருவாய் & செலவுகள் விவரம்)"
-            AppLanguage.HINDI -> "सहायक अनुसूचियाँ 1, 8 एवं 9 (विविध आय, व्यापार एवं स्थापना व्यय विवरण)"
             AppLanguage.ENGLISH -> "Supporting Schedules 1, 8 & 9 (Income & Expenditure Details)"
         }
 
@@ -265,7 +243,6 @@ class PdfReportGenerator(private val context: Context) {
 
         val p4Title = when (language) {
             AppLanguage.TAMIL -> "ஒப்புரவு அறிக்கைகள் (Reconciliation Statements)"
-            AppLanguage.HINDI -> "समाधान विवरण (Reconciliation Statements)"
             AppLanguage.ENGLISH -> "Reconciliation Statements"
         }
 
@@ -288,7 +265,6 @@ class PdfReportGenerator(private val context: Context) {
 
         val p5Title = when (language) {
             AppLanguage.TAMIL -> "தணிக்கை சோதனைகள் மற்றும் சான்றொப்பம் (Audit Report & Signatures)"
-            AppLanguage.HINDI -> "लेखा परीक्षा सत्यापन जाँच एवं हस्ताक्षर (Audit Report & Signatures)"
             AppLanguage.ENGLISH -> "Audit Verification Checks & Signatures"
         }
 
@@ -300,7 +276,6 @@ class PdfReportGenerator(private val context: Context) {
         paint.color = Color.parseColor("#1B5E20")
         val checksHeader = when (language) {
             AppLanguage.TAMIL -> "தானியங்கி தணிக்கை சோதனைகள் (Automated Audit Verification Checks)"
-            AppLanguage.HINDI -> "स्वचालित लेखा परीक्षा सत्यापन जाँच (Automated Audit Verification Checks)"
             AppLanguage.ENGLISH -> "Automated Audit Verification Checks"
         }
         canvas5.drawText(checksHeader, 20f, y5, paint)
@@ -336,7 +311,6 @@ class PdfReportGenerator(private val context: Context) {
         paint.color = Color.parseColor("#1B5E20")
         val obsHeader = when (language) {
             AppLanguage.TAMIL -> "தணிக்கையாளர் குறிப்புகள் (Auditor's Observations)"
-            AppLanguage.HINDI -> "लेखा परीक्षक की टिप्पणियाँ (Auditor's Observations)"
             AppLanguage.ENGLISH -> "Auditor's Observations"
         }
         canvas5.drawText(obsHeader, 20f, y5, paint)
@@ -421,12 +395,12 @@ class PdfReportGenerator(private val context: Context) {
         canvas.drawRect(startX, curY - 10f, startX + width, curY + 4f, bgPaint)
         canvas.drawRect(startX, curY - 10f, startX + width, curY + 4f, linePaint)
 
-        val sNoLbl = when (language) { AppLanguage.TAMIL -> "வ.எ"; AppLanguage.HINDI -> "क्र.सं"; AppLanguage.ENGLISH -> "No" }
+        val sNoLbl = when (language) { AppLanguage.TAMIL -> "வ.எ"; AppLanguage.ENGLISH -> "No" }
         val lfLbl = "LF"
-        val partLbl = when (language) { AppLanguage.TAMIL -> "விவரம்"; AppLanguage.HINDI -> "विवरण"; AppLanguage.ENGLISH -> "Particulars" }
+        val partLbl = when (language) { AppLanguage.TAMIL -> "விவரம்"; AppLanguage.ENGLISH -> "Particulars" }
         val schLbl = "Sch"
-        val curLbl = when (language) { AppLanguage.TAMIL -> "நடப்பு"; AppLanguage.HINDI -> "चालू"; AppLanguage.ENGLISH -> "Current" }
-        val prevLbl = when (language) { AppLanguage.TAMIL -> "கடந்த"; AppLanguage.HINDI -> "गत"; AppLanguage.ENGLISH -> "Previous" }
+        val curLbl = when (language) { AppLanguage.TAMIL -> "நடப்பு"; AppLanguage.ENGLISH -> "Current" }
+        val prevLbl = when (language) { AppLanguage.TAMIL -> "கடந்த"; AppLanguage.ENGLISH -> "Previous" }
 
         paint.typeface = boldTypeface
         paint.textSize = 7.5f
@@ -553,11 +527,11 @@ class PdfReportGenerator(private val context: Context) {
         canvas.drawRect(startX, y - 9f, startX + width, y + 4f, headerBg)
         canvas.drawRect(startX, y - 9f, startX + width, y + 4f, linePaint)
 
-        val headLbl = when (language) { AppLanguage.TAMIL -> "கணக்கு தலைப்பு"; AppLanguage.HINDI -> "खाता शीर्षक"; AppLanguage.ENGLISH -> "Head" }
-        val opnLbl = when (language) { AppLanguage.TAMIL -> "தொடக்க இருப்பு"; AppLanguage.HINDI -> "प्रारंभिक शेष"; AppLanguage.ENGLISH -> "Opening" }
-        val addLbl = when (language) { AppLanguage.TAMIL -> "அதிகரிப்பு"; AppLanguage.HINDI -> "वृद्धि / जोड़"; AppLanguage.ENGLISH -> "Additions" }
-        val colLbl = when (language) { AppLanguage.TAMIL -> "வசூல்/குறைவு"; AppLanguage.HINDI -> "वसूल / कटौती"; AppLanguage.ENGLISH -> "Collections" }
-        val clsLbl = when (language) { AppLanguage.TAMIL -> "இறுதி இருப்பு"; AppLanguage.HINDI -> "अंतिम शेष"; AppLanguage.ENGLISH -> "Closing" }
+        val headLbl = when (language) { AppLanguage.TAMIL -> "கணக்கு தலைப்பு"; AppLanguage.ENGLISH -> "Head" }
+        val opnLbl = when (language) { AppLanguage.TAMIL -> "தொடக்க இருப்பு"; AppLanguage.ENGLISH -> "Opening" }
+        val addLbl = when (language) { AppLanguage.TAMIL -> "அதிகரிப்பு"; AppLanguage.ENGLISH -> "Additions" }
+        val colLbl = when (language) { AppLanguage.TAMIL -> "வசூல்/குறைவு"; AppLanguage.ENGLISH -> "Collections" }
+        val clsLbl = when (language) { AppLanguage.TAMIL -> "இறுதி இருப்பு"; AppLanguage.ENGLISH -> "Closing" }
 
         paint.textSize = 8f
         paint.color = Color.parseColor("#1B5E20")
@@ -596,7 +570,7 @@ class PdfReportGenerator(private val context: Context) {
         canvas.drawRect(startX, y - 9f, startX + width, y + 4f, totalBg)
         canvas.drawRect(startX, y - 9f, startX + width, y + 4f, linePaint)
 
-        val totLbl = when (language) { AppLanguage.TAMIL -> "மொத்தம்:"; AppLanguage.HINDI -> "कुल योग:"; AppLanguage.ENGLISH -> "Total:" }
+        val totLbl = when (language) { AppLanguage.TAMIL -> "மொத்தம்:"; AppLanguage.ENGLISH -> "Total:" }
         paint.typeface = boldTypeface
         paint.textSize = 8f
         paint.color = Color.BLACK
@@ -633,9 +607,9 @@ class PdfReportGenerator(private val context: Context) {
         canvas.drawRect(startX, y - 9f, startX + width, y + 4f, headerBg)
         canvas.drawRect(startX, y - 9f, startX + width, y + 4f, linePaint)
 
-        val sNoLbl = when (language) { AppLanguage.TAMIL -> "வ.எண்"; AppLanguage.HINDI -> "क्र.सं"; AppLanguage.ENGLISH -> "S.No" }
-        val partLbl = when (language) { AppLanguage.TAMIL -> "விவரம் (கணக்கு தலைப்பு)"; AppLanguage.HINDI -> "विवरण (खाता शीर्षक)"; AppLanguage.ENGLISH -> "Particulars (Account Head)" }
-        val amtLbl = when (language) { AppLanguage.TAMIL -> "தொகை (₹)"; AppLanguage.HINDI -> "राशि (₹)"; AppLanguage.ENGLISH -> "Amount (₹)" }
+        val sNoLbl = when (language) { AppLanguage.TAMIL -> "வ.எண்"; AppLanguage.ENGLISH -> "S.No" }
+        val partLbl = when (language) { AppLanguage.TAMIL -> "விவரம் (கணக்கு தலைப்பு)"; AppLanguage.ENGLISH -> "Particulars (Account Head)" }
+        val amtLbl = when (language) { AppLanguage.TAMIL -> "தொகை (₹)"; AppLanguage.ENGLISH -> "Amount (₹)" }
 
         paint.textSize = 8f
         paint.color = Color.parseColor("#1B5E20")
@@ -669,7 +643,7 @@ class PdfReportGenerator(private val context: Context) {
         paint.typeface = boldTypeface
         paint.textSize = 8f
         paint.color = Color.BLACK
-        val totSchLbl = when (language) { AppLanguage.TAMIL -> "மொத்த அட்டவணைத் தொகை:"; AppLanguage.HINDI -> "कुल अनुसूची राशि:"; AppLanguage.ENGLISH -> "Total Schedule Amount:" }
+        val totSchLbl = when (language) { AppLanguage.TAMIL -> "மொத்த அட்டவணைத் தொகை:"; AppLanguage.ENGLISH -> "Total Schedule Amount:" }
         canvas.drawText(totSchLbl, startX + 40f, y, paint)
         paint.color = Color.parseColor("#1B5E20")
         paint.textAlign = Paint.Align.RIGHT
@@ -695,7 +669,6 @@ class PdfReportGenerator(private val context: Context) {
         paint.color = Color.parseColor("#1B5E20")
         val uTitle = when (language) {
             AppLanguage.TAMIL -> "1. ஒன்றியக் கணக்கு மற்றும் பிடித்தங்கள் அறிக்கை (Union Account)"
-            AppLanguage.HINDI -> "1. संघ खाता एवं कटौती विवरण (Union Account)"
             AppLanguage.ENGLISH -> "1. Union Account & Bank Realization"
         }
         canvas.drawText(uTitle, startX, y, paint)
@@ -747,7 +720,6 @@ class PdfReportGenerator(private val context: Context) {
         paint.color = Color.parseColor("#1B5E20")
         val mTitle = when (language) {
             AppLanguage.TAMIL -> "2. பால் அளவு மற்றும் மதிப்பு ஒப்புரவு அறிக்கை (Milk Reconciliation)"
-            AppLanguage.HINDI -> "2. दुग्ध मात्रा एवं मूल्य समाधान विवरण (Milk Reconciliation)"
             AppLanguage.ENGLISH -> "2. Milk Quantity & Value Statement"
         }
         canvas.drawText(mTitle, startX, y, paint)
@@ -798,7 +770,6 @@ class PdfReportGenerator(private val context: Context) {
         paint.color = Color.parseColor("#1B5E20")
         val bTitle = when (language) {
             AppLanguage.TAMIL -> "3. வங்கி மற்றும் ரொக்க இருப்பு ஒப்புரவு (Bank Reconciliation & Cash Tie-out)"
-            AppLanguage.HINDI -> "3. बैंक एवं रोकड़ समाधान विवरण (Bank Reconciliation & Cash Tie-out)"
             AppLanguage.ENGLISH -> "3. Bank Reconciliation & Cash Tie-out"
         }
         canvas.drawText(bTitle, startX, y, paint)
@@ -854,17 +825,17 @@ class PdfReportGenerator(private val context: Context) {
         canvas.drawLine(col3, y, col3 + 130f, y, linePaint)
 
         val textY = y + 14f
-        val secLbl = when (language) { AppLanguage.TAMIL -> "செயலாளர் (Secretary)"; AppLanguage.HINDI -> "सचिव (Secretary)"; AppLanguage.ENGLISH -> "Secretary" }
+        val secLbl = when (language) { AppLanguage.TAMIL -> "செயலாளர் (Secretary)"; AppLanguage.ENGLISH -> "Secretary" }
         canvas.drawText(secLbl, col1, textY, paint)
         canvas.drawText(profile.societyCode, col1, textY + 11f, paint)
 
-        val audLbl = when (language) { AppLanguage.TAMIL -> "தணிக்கையாளர் (Auditor)"; AppLanguage.HINDI -> "लेखा परीक्षक (Auditor)"; AppLanguage.ENGLISH -> "Auditor" }
+        val audLbl = when (language) { AppLanguage.TAMIL -> "தணிக்கையாளர் (Auditor)"; AppLanguage.ENGLISH -> "Auditor" }
         canvas.drawText(audLbl, col2, textY, paint)
         canvas.drawText(profile.auditorName, col2, textY + 11f, paint)
         canvas.drawText(profile.auditorDesignation(language), col2, textY + 22f, paint)
 
-        val dirLbl = when (language) { AppLanguage.TAMIL -> "துணை இயக்குநர் / தணிக்கை அலுவலகம்"; AppLanguage.HINDI -> "उप निदेशक / लेखा परीक्षा कार्यालय"; AppLanguage.ENGLISH -> "Directorate of Audit" }
-        val deptLbl = when (language) { AppLanguage.TAMIL -> "கூட்டுறவு தணிக்கைத் துறை"; AppLanguage.HINDI -> "सहकारी लेखा परीक्षा विभाग"; AppLanguage.ENGLISH -> "Department of Cooperative Audit" }
+        val dirLbl = when (language) { AppLanguage.TAMIL -> "துணை இயக்குநர் / தணிக்கை அலுவலகம்"; AppLanguage.ENGLISH -> "Directorate of Audit" }
+        val deptLbl = when (language) { AppLanguage.TAMIL -> "கூட்டுறவு தணிக்கைத் துறை"; AppLanguage.ENGLISH -> "Department of Cooperative Audit" }
         canvas.drawText(dirLbl, col3, textY, paint)
         canvas.drawText(deptLbl, col3, textY + 11f, paint)
         canvas.drawText("Date: ${profile.auditDate}", col3, textY + 22f, paint)

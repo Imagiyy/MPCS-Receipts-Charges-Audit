@@ -110,7 +110,7 @@ object DesktopTabPanels {
             val recPanel = JPanel(BorderLayout(6, 6)).apply {
                 border = CompoundBorder(LineBorder(primaryGreen, 1, true), EmptyBorder(10, 12, 10, 12))
                 background = Color.WHITE
-                add(JLabel("RECEIPTS (வரவுகள் / प्राप्तियाँ)").apply { font = font.deriveFont(Font.BOLD, 12f); foreground = primaryGreen }, BorderLayout.NORTH)
+                add(JLabel("RECEIPTS (வரவுகள்)").apply { font = font.deriveFont(Font.BOLD, 12f); foreground = primaryGreen }, BorderLayout.NORTH)
                 val body = JLabel("<html><font size='+1'><b>₹ ${stmt.totalReceiptsCurrent}</b></font><br>" +
                         "Opening Balance: ₹ ${stmt.openingBalanceCurrent}<br>" +
                         "<b>Grand Total: ₹ ${stmt.grandTotalReceiptsCurrent}</b></html>")
@@ -119,7 +119,7 @@ object DesktopTabPanels {
             val payPanel = JPanel(BorderLayout(6, 6)).apply {
                 border = CompoundBorder(LineBorder(Color(0x0D, 0x47, 0xA1), 1, true), EmptyBorder(10, 12, 10, 12))
                 background = Color.WHITE
-                add(JLabel("PAYMENTS / CHARGES (செலவுகள் / भुगतान)").apply { font = font.deriveFont(Font.BOLD, 12f); foreground = Color(0x0D, 0x47, 0xA1) }, BorderLayout.NORTH)
+                add(JLabel("PAYMENTS / CHARGES (செலவுகள் / வழங்கல்கள்)").apply { font = font.deriveFont(Font.BOLD, 12f); foreground = Color(0x0D, 0x47, 0xA1) }, BorderLayout.NORTH)
                 val body = JLabel("<html><font size='+1'><b>₹ ${stmt.totalPaymentsCurrent}</b></font><br>" +
                         "Closing Balance: ₹ ${stmt.closingBalanceCurrent}<br>" +
                         "<b>Grand Total: ₹ ${stmt.grandTotalPaymentsCurrent}</b></html>")
@@ -224,57 +224,45 @@ object DesktopTabPanels {
         val tfCode = JTextField(prof.societyCode, 20)
         val tfNameTa = JTextField(prof.societyNameTa, 20)
         val tfNameEn = JTextField(prof.societyNameEn, 20)
-        val tfNameHi = JTextField(prof.societyNameHi, 20)
         val tfVillageTa = JTextField(prof.villageTa, 20)
         val tfVillageEn = JTextField(prof.villageEn, 20)
-        val tfVillageHi = JTextField(prof.villageHi, 20)
         val tfUnionTa = JTextField(prof.unionTa, 20)
         val tfUnionEn = JTextField(prof.unionEn, 20)
-        val tfUnionHi = JTextField(prof.unionHi, 20)
         val tfFY = JTextField(prof.financialYear, 15)
         val tfPrevFY = JTextField(prof.previousFinancialYear, 15)
         val tfAuditorName = JTextField(prof.auditorName, 20)
         val tfDesigTa = JTextField(prof.auditorDesignationTa, 20)
         val tfDesigEn = JTextField(prof.auditorDesignationEn, 20)
-        val tfDesigHi = JTextField(prof.auditorDesignationHi, 20)
         val tfDate = JTextField(prof.auditDate, 15)
 
-        addRow(0, "Society Code (சங்க குறியீடு / कोड):", tfCode)
+        addRow(0, "Society Code (சங்க குறியீடு):", tfCode)
         addRow(1, "Society Name (Tamil):", tfNameTa)
         addRow(2, "Society Name (English):", tfNameEn)
-        addRow(3, "Society Name (Hindi):", tfNameHi)
-        addRow(4, "Village (Tamil):", tfVillageTa)
-        addRow(5, "Village (English):", tfVillageEn)
-        addRow(6, "Village (Hindi):", tfVillageHi)
-        addRow(7, "Milk Union (Tamil):", tfUnionTa)
-        addRow(8, "Milk Union (English):", tfUnionEn)
-        addRow(9, "Milk Union (Hindi):", tfUnionHi)
-        addRow(10, "Current Financial Year:", tfFY)
-        addRow(11, "Previous Financial Year:", tfPrevFY)
-        addRow(12, "Auditor Name:", tfAuditorName)
-        addRow(13, "Auditor Designation (Tamil):", tfDesigTa)
-        addRow(14, "Auditor Designation (English):", tfDesigEn)
-        addRow(15, "Auditor Designation (Hindi):", tfDesigHi)
-        addRow(16, "Audit Date:", tfDate)
+        addRow(3, "Village (Tamil):", tfVillageTa)
+        addRow(4, "Village (English):", tfVillageEn)
+        addRow(5, "Milk Union (Tamil):", tfUnionTa)
+        addRow(6, "Milk Union (English):", tfUnionEn)
+        addRow(7, "Current Financial Year:", tfFY)
+        addRow(8, "Previous Financial Year:", tfPrevFY)
+        addRow(9, "Auditor Name:", tfAuditorName)
+        addRow(10, "Auditor Designation (Tamil):", tfDesigTa)
+        addRow(11, "Auditor Designation (English):", tfDesigEn)
+        addRow(12, "Audit Date:", tfDate)
 
         val btnSave = createSaveButton("✓ Save Society Setup") {
             val updated = prof.copy(
                 societyCode = tfCode.text.trim(),
                 societyNameTa = tfNameTa.text.trim(),
                 societyNameEn = tfNameEn.text.trim(),
-                societyNameHi = tfNameHi.text.trim(),
                 villageTa = tfVillageTa.text.trim(),
                 villageEn = tfVillageEn.text.trim(),
-                villageHi = tfVillageHi.text.trim(),
                 unionTa = tfUnionTa.text.trim(),
                 unionEn = tfUnionEn.text.trim(),
-                unionHi = tfUnionHi.text.trim(),
                 financialYear = tfFY.text.trim(),
                 previousFinancialYear = tfPrevFY.text.trim(),
                 auditorName = tfAuditorName.text.trim(),
                 auditorDesignationTa = tfDesigTa.text.trim(),
                 auditorDesignationEn = tfDesigEn.text.trim(),
-                auditorDesignationHi = tfDesigHi.text.trim(),
                 auditDate = tfDate.text.trim()
             )
             repository.updateActiveProject(project.copy(profile = updated))
@@ -283,7 +271,7 @@ object DesktopTabPanels {
         }
 
         val scroll = JScrollPane(formPanel).apply { border = null }
-        panel.add(createSectionHeader("🏛 Society Setup (சங்க விவரங்கள் / समिति विवरण)", "Manage cooperative society profile details, geographical tags, and audit credentials"), BorderLayout.NORTH)
+        panel.add(createSectionHeader("🏛 Society Setup (சங்க விவரங்கள்)", "Manage cooperative society profile details, geographical tags, and audit credentials"), BorderLayout.NORTH)
         panel.add(scroll, BorderLayout.CENTER)
         panel.add(btnSave, BorderLayout.SOUTH)
         return panel
@@ -846,7 +834,7 @@ object DesktopTabPanels {
         }
 
         val pRec = makeTable(
-            "RECEIPTS (வரவுகள் / प्राप्तियाँ)",
+            "RECEIPTS (வரவுகள்)",
             stmt.receiptsLines,
             stmt.totalReceiptsCurrent, stmt.totalReceiptsPrevious,
             stmt.openingBalanceCurrent, stmt.openingBalancePrevious,
@@ -855,7 +843,7 @@ object DesktopTabPanels {
         )
 
         val pPay = makeTable(
-            "PAYMENTS / CHARGES (செலவுகள் / வழங்கல்கள் / भुगतान)",
+            "PAYMENTS / CHARGES (செலவுகள் / வழங்கல்கள்)",
             stmt.paymentsLines,
             stmt.totalPaymentsCurrent, stmt.totalPaymentsPrevious,
             stmt.closingBalanceCurrent, stmt.closingBalancePrevious,

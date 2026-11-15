@@ -51,7 +51,7 @@ class RCGeneratorMainWindow : JFrame() {
         val statusBar = JPanel(BorderLayout()).apply {
             border = EmptyBorder(6, 12, 6, 12)
             background = Color(0xEE, 0xF2, 0xF5)
-            val lblVersion = JLabel("R&C Generator v1.0.0 · Department of Cooperative Audit · Trilingual: தமிழ் | English | हिन्दी").apply {
+            val lblVersion = JLabel("R&C Generator v1.0.0 · Department of Cooperative Audit · Bilingual: தமிழ் | English").apply {
                 font = font.deriveFont(Font.PLAIN, 11f)
                 foreground = Color.DARK_GRAY
             }
@@ -139,8 +139,7 @@ class RCGeneratorMainWindow : JFrame() {
             if (!updatingLangCombo) {
                 val lang = when (languageComboBox.selectedIndex) {
                     0 -> AppLanguage.TAMIL
-                    1 -> AppLanguage.ENGLISH
-                    else -> AppLanguage.HINDI
+                    else -> AppLanguage.ENGLISH
                 }
                 repository.setLanguage(lang)
                 rebuildTabs()
@@ -219,11 +218,9 @@ class RCGeneratorMainWindow : JFrame() {
         languageComboBox.removeAllItems()
         languageComboBox.addItem("தமிழ் (Tamil)")
         languageComboBox.addItem("English")
-        languageComboBox.addItem("हिन्दी (Hindi)")
         languageComboBox.selectedIndex = when (repository.getLanguage()) {
             AppLanguage.TAMIL -> 0
             AppLanguage.ENGLISH -> 1
-            AppLanguage.HINDI -> 2
         }
         updatingLangCombo = false
     }
@@ -315,13 +312,12 @@ class RCGeneratorMainWindow : JFrame() {
         dialog.layout = BorderLayout(10, 10)
         dialog.preferredSize = Dimension(480, 360)
 
-        val form = JPanel(GridLayout(6, 2, 8, 8)).apply {
+        val form = JPanel(GridLayout(5, 2, 8, 8)).apply {
             border = EmptyBorder(14, 16, 14, 16)
         }
         val tfCode = JTextField("TPD 729", 12)
         val tfNameEn = JTextField("Vellore Milk Producers Cooperative Society", 12)
         val tfNameTa = JTextField("வேலூர் பால் உற்பத்தியாளர்கள் கூட்டுறவு சங்கம்", 12)
-        val tfNameHi = JTextField("वेल्लूर दुग्ध उत्पादक सहकारी समिति", 12)
         val tfFY = JTextField("2024-2025", 12)
 
         form.add(JLabel("Society Code (e.g. TPD 729):"))
@@ -330,8 +326,6 @@ class RCGeneratorMainWindow : JFrame() {
         form.add(tfNameEn)
         form.add(JLabel("Society Name (Tamil):"))
         form.add(tfNameTa)
-        form.add(JLabel("Society Name (Hindi):"))
-        form.add(tfNameHi)
         form.add(JLabel("Financial Year:"))
         form.add(tfFY)
 
@@ -348,7 +342,6 @@ class RCGeneratorMainWindow : JFrame() {
                 repository.addSociety(
                     nameTa = tfNameTa.text.trim(),
                     nameEn = tfNameEn.text.trim(),
-                    nameHi = tfNameHi.text.trim(),
                     code = tfCode.text.trim(),
                     fy = tfFY.text.trim()
                 )
@@ -504,10 +497,10 @@ fun main() {
         System.err.println("FlatLaf setup notice: ${e.message}")
     }
 
-    // Register bundled fonts for high-fidelity Tamil and Devanagari conjunct rendering
+    // Register bundled font for high-fidelity Tamil conjunct rendering
     try {
         val ge = GraphicsEnvironment.getLocalGraphicsEnvironment()
-        listOf("/fonts/NotoSansTamil.ttf", "/fonts/NotoSansDevanagari.ttf").forEach { fontRes ->
+        listOf("/fonts/NotoSansTamil.ttf").forEach { fontRes ->
             RCGeneratorMainWindow::class.java.getResourceAsStream(fontRes)?.use { stream ->
                 val font = Font.createFont(Font.TRUETYPE_FONT, stream)
                 ge.registerFont(font)

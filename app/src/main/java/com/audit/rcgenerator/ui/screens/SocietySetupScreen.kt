@@ -29,20 +29,16 @@ fun SocietySetupScreen(
 
     var nameTa by remember(profile) { mutableStateOf(profile.societyNameTa) }
     var nameEn by remember(profile) { mutableStateOf(profile.societyNameEn) }
-    var nameHi by remember(profile) { mutableStateOf(profile.societyNameHi) }
     var code by remember(profile) { mutableStateOf(profile.societyCode) }
     var villageTa by remember(profile) { mutableStateOf(profile.villageTa) }
     var villageEn by remember(profile) { mutableStateOf(profile.villageEn) }
-    var villageHi by remember(profile) { mutableStateOf(profile.villageHi) }
     var unionTa by remember(profile) { mutableStateOf(profile.unionTa) }
     var unionEn by remember(profile) { mutableStateOf(profile.unionEn) }
-    var unionHi by remember(profile) { mutableStateOf(profile.unionHi) }
     var fy by remember(profile) { mutableStateOf(profile.financialYear) }
     var prevFy by remember(profile) { mutableStateOf(profile.previousFinancialYear) }
     var auditorName by remember(profile) { mutableStateOf(profile.auditorName) }
     var auditorDesigTa by remember(profile) { mutableStateOf(profile.auditorDesignationTa) }
     var auditorDesigEn by remember(profile) { mutableStateOf(profile.auditorDesignationEn) }
-    var auditorDesigHi by remember(profile) { mutableStateOf(profile.auditorDesignationHi) }
     var auditDate by remember(profile) { mutableStateOf(profile.auditDate) }
 
     val scrollState = rememberScrollState()
@@ -71,13 +67,6 @@ fun SocietySetupScreen(
             value = nameEn,
             onValueChange = { nameEn = it },
             label = { Text("Society Name (English)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
-            value = nameHi,
-            onValueChange = { nameHi = it },
-            label = { Text("समिति का नाम (हिन्दी)") },
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -115,12 +104,6 @@ fun SocietySetupScreen(
                 label = { Text("Village (English)") },
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
-                value = villageHi,
-                onValueChange = { villageHi = it },
-                label = { Text("ग्राम (हिन्दी)") },
-                modifier = Modifier.weight(1f)
-            )
         }
 
         OutlinedTextField(
@@ -134,13 +117,6 @@ fun SocietySetupScreen(
             value = unionEn,
             onValueChange = { unionEn = it },
             label = { Text("District Milk Union (English)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        OutlinedTextField(
-            value = unionHi,
-            onValueChange = { unionHi = it },
-            label = { Text("जिला दुग्ध संघ (हिन्दी)") },
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -193,12 +169,6 @@ fun SocietySetupScreen(
                 label = { Text("Designation (English)") },
                 modifier = Modifier.weight(1f)
             )
-            OutlinedTextField(
-                value = auditorDesigHi,
-                onValueChange = { auditorDesigHi = it },
-                label = { Text("पदनाम (हिन्दी)") },
-                modifier = Modifier.weight(1f)
-            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -213,20 +183,16 @@ fun SocietySetupScreen(
                     profile.copy(
                         societyNameTa = nameTa,
                         societyNameEn = nameEn,
-                        societyNameHi = nameHi,
                         societyCode = code,
                         villageTa = villageTa,
                         villageEn = villageEn,
-                        villageHi = villageHi,
                         unionTa = unionTa,
                         unionEn = unionEn,
-                        unionHi = unionHi,
                         financialYear = fy,
                         previousFinancialYear = prevFy,
                         auditorName = auditorName,
                         auditorDesignationTa = auditorDesigTa,
                         auditorDesignationEn = auditorDesigEn,
-                        auditorDesignationHi = auditorDesigHi,
                         auditDate = auditDate
                     )
                 )

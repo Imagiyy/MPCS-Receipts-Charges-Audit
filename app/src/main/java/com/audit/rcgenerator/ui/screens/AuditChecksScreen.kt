@@ -162,7 +162,6 @@ fun AuditChecksScreen(
                 Text(
                     text = when (appLanguage) {
                         AppLanguage.TAMIL -> "தணிக்கை குறிப்புகள் (Auditor's Observations)"
-                        AppLanguage.HINDI -> "लेखा परीक्षा टिप्पणियाँ (Auditor's Observations)"
                         AppLanguage.ENGLISH -> "Auditor's Observations"
                     },
                     fontSize = 14.sp,

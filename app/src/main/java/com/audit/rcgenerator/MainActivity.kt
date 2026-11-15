@@ -127,7 +127,6 @@ class MainActivity : ComponentActivity() {
                                     text = when (appLanguage) {
                                         AppLanguage.ENGLISH -> "ACTIVE SOCIETY:"
                                         AppLanguage.TAMIL -> "நடப்பு சங்கம்:"
-                                        AppLanguage.HINDI -> "सक्रिय समिति:"
                                     },
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
@@ -137,7 +136,6 @@ class MainActivity : ComponentActivity() {
                                     text = "${societiesList.size} ${when (appLanguage) {
                                         AppLanguage.ENGLISH -> "Societies"
                                         AppLanguage.TAMIL -> "சங்கங்கள்"
-                                        AppLanguage.HINDI -> "समितियां"
                                     }}",
                                     fontSize = 10.sp,
                                     color = CooperativePrimary,
@@ -321,7 +319,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 actions = {
-                                    // Language Toggle Button: 3-language cycle (தமிழ் -> English -> हिन्दी)
+                                    // Language Toggle Button: Bilingual cycle (தமிழ் <-> English)
                                     FilledTonalButton(
                                         onClick = { viewModel.toggleLanguage() },
                                         shape = RoundedCornerShape(12.dp),
@@ -336,7 +334,6 @@ class MainActivity : ComponentActivity() {
                                             text = when (appLanguage) {
                                                 AppLanguage.TAMIL -> "தமிழ்"
                                                 AppLanguage.ENGLISH -> "ENG"
-                                                AppLanguage.HINDI -> "हिन्दी"
                                             },
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold
@@ -542,7 +539,6 @@ class MainActivity : ComponentActivity() {
                                     text = when (appLanguage) {
                                         AppLanguage.ENGLISH -> "Choose how you want to save or share the official audit statement:"
                                         AppLanguage.TAMIL -> "தணிக்கை அறிக்கையை சாதனத்தில் சேமிக்க அல்லது செயலிகளுக்கு பகிர விருப்பத்தைத் தேர்ந்தெடுக்கவும்:"
-                                        AppLanguage.HINDI -> "आधिकारिक लेखा परीक्षा विवरण को सहेजने अथवा साझा करने का विकल्प चुनें:"
                                     },
                                     fontSize = 12.5.sp,
                                     fontFamily = langFontFamily
@@ -597,7 +593,6 @@ class MainActivity : ComponentActivity() {
                                         text = when (appLanguage) {
                                             AppLanguage.ENGLISH -> "Share PDF to Apps (WhatsApp, Gmail...)"
                                             AppLanguage.TAMIL -> "செயலிகளுக்கு PDF பகிர் (Share PDF)"
-                                            AppLanguage.HINDI -> "ऐप्स में PDF साझा करें (WhatsApp, Gmail...)"
                                         },
                                         fontFamily = langFontFamily,
                                         fontSize = 12.5.sp
@@ -616,7 +611,6 @@ class MainActivity : ComponentActivity() {
                                         text = when (appLanguage) {
                                             AppLanguage.ENGLISH -> "Share Excel (.xls) to Apps"
                                             AppLanguage.TAMIL -> "செயலிகளுக்கு Excel பகிர் (Share Excel)"
-                                            AppLanguage.HINDI -> "ऐप्स में एक्सेल साझा करें"
                                         },
                                         fontFamily = langFontFamily,
                                         fontSize = 12.sp

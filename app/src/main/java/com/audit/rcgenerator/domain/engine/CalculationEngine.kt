@@ -389,34 +389,34 @@ class CalculationEngine {
 
         // --- 5. Build R&C Statement Lines ---
         val receiptsLines = listOf(
-            RCStatementLine("1", "12", "Miscellaneous Income", "இதர வரவுகள்", "Sch 1", MoneyUtils.format(line1MiscIncome), findPrevAmount(previousYearData.receiptLines, "1"), particularsHi = "विविध आय"),
-            RCStatementLine("2", "", "Milk Sales & Recoveries", "பால் விற்பனை மற்றும் இனங்கள்", "", "", "", isHeader = true, particularsHi = "दुग्ध विक्रय एवं प्राप्तियां"),
-            RCStatementLine("2a", "14", "Union Milk Gross Sales", "ஒன்றிய பால் விற்பனை", "Sch 2", MoneyUtils.format(line2aUnionMilk), findPrevAmount(previousYearData.receiptLines, "2a"), particularsHi = "संघ को दुग्ध आपूर्ति"),
-            RCStatementLine("2b", "16", "Local Milk Sales", "உள்ளூர் பால் விற்பனை", "Sch 2", MoneyUtils.format(line2bLocalMilk), findPrevAmount(previousYearData.receiptLines, "2b"), particularsHi = "स्थानीय दुग्ध विक्रय"),
-            RCStatementLine("2c", "18", "Free Milk to Employees", "ஊழியர் இலவச பால் மதிப்பு", "Sch 2", MoneyUtils.format(line2cFreeMilk), findPrevAmount(previousYearData.receiptLines, "2c"), particularsHi = "कर्मचारियों को निःशुल्क दूध"),
-            RCStatementLine("2d", "20", "Cattle Feed Resale", "மாட்டுத் தீவன விற்பனை", "Sch 3", MoneyUtils.format(line2dFeedResale), findPrevAmount(previousYearData.receiptLines, "2d"), particularsHi = "पशु आहार पुनः विक्रय"),
-            RCStatementLine("2e", "22", "By-Products Resale", "உப பொருட்கள் விற்பனை", "Sch 3", MoneyUtils.format(line2eByProductsResale), findPrevAmount(previousYearData.receiptLines, "2e"), particularsHi = "उप-उत्पाद पुनः विक्रय"),
-            RCStatementLine("3", "24", "Milk Shortage Recoverable", "பால் பற்றாக்குறை மதிப்பு", "Sch 4", MoneyUtils.format(line3Shortage), findPrevAmount(previousYearData.receiptLines, "3"), particularsHi = "दूध कमी वसूली योग्य"),
-            RCStatementLine("4a", "26", "Sundry Debtors Collection", "வரவேண்டிய இனங்கள் வசூல்", "Sch 5", MoneyUtils.format(line4aReceivableItems), findPrevAmount(previousYearData.receiptLines, "4a"), particularsHi = "विविध देनदार वसूली"),
-            RCStatementLine("4b", "28", "Sundry Creditors Receipts", "கொடுபட வேண்டியது வரவு", "Sch 6", MoneyUtils.format(line4bPayableItems), findPrevAmount(previousYearData.receiptLines, "4b"), particularsHi = "विविध लेनदार प्राप्तियां"),
-            RCStatementLine("5", "30", "Capital Returned from Union", "பங்குத் தொகை திரும்பப் பெற்றது", "Sch 7", MoneyUtils.format(line5CapitalReturned), findPrevAmount(previousYearData.receiptLines, "5"), particularsHi = "संघ से अंशपूंजी वापसी"),
-            RCStatementLine("6", "32", "With Drawn Investments", "திரும்ப பெற்ற முதலீடுகள்", "Sch 14", MoneyUtils.format(line6WithdrawnInvestments), findPrevAmount(previousYearData.receiptLines, "6"), particularsHi = "आहरित निवेश")
+            RCStatementLine("1", "12", "Miscellaneous Income", "இதர வரவுகள்", "Sch 1", MoneyUtils.format(line1MiscIncome), findPrevAmount(previousYearData.receiptLines, "1")),
+            RCStatementLine("2", "", "Milk Sales & Recoveries", "பால் விற்பனை மற்றும் இனங்கள்", "", "", "", isHeader = true),
+            RCStatementLine("2a", "14", "Union Milk Gross Sales", "ஒன்றிய பால் விற்பனை", "Sch 2", MoneyUtils.format(line2aUnionMilk), findPrevAmount(previousYearData.receiptLines, "2a")),
+            RCStatementLine("2b", "16", "Local Milk Sales", "உள்ளூர் பால் விற்பனை", "Sch 2", MoneyUtils.format(line2bLocalMilk), findPrevAmount(previousYearData.receiptLines, "2b")),
+            RCStatementLine("2c", "18", "Free Milk to Employees", "ஊழியர் இலவச பால் மதிப்பு", "Sch 2", MoneyUtils.format(line2cFreeMilk), findPrevAmount(previousYearData.receiptLines, "2c")),
+            RCStatementLine("2d", "20", "Cattle Feed Resale", "மாட்டுத் தீவன விற்பனை", "Sch 3", MoneyUtils.format(line2dFeedResale), findPrevAmount(previousYearData.receiptLines, "2d")),
+            RCStatementLine("2e", "22", "By-Products Resale", "உப பொருட்கள் விற்பனை", "Sch 3", MoneyUtils.format(line2eByProductsResale), findPrevAmount(previousYearData.receiptLines, "2e")),
+            RCStatementLine("3", "24", "Milk Shortage Recoverable", "பால் பற்றாக்குறை மதிப்பு", "Sch 4", MoneyUtils.format(line3Shortage), findPrevAmount(previousYearData.receiptLines, "3")),
+            RCStatementLine("4a", "26", "Sundry Debtors Collection", "வரவேண்டிய இனங்கள் வசூல்", "Sch 5", MoneyUtils.format(line4aReceivableItems), findPrevAmount(previousYearData.receiptLines, "4a")),
+            RCStatementLine("4b", "28", "Sundry Creditors Receipts", "கொடுபட வேண்டியது வரவு", "Sch 6", MoneyUtils.format(line4bPayableItems), findPrevAmount(previousYearData.receiptLines, "4b")),
+            RCStatementLine("5", "30", "Capital Returned from Union", "பங்குத் தொகை திரும்பப் பெற்றது", "Sch 7", MoneyUtils.format(line5CapitalReturned), findPrevAmount(previousYearData.receiptLines, "5")),
+            RCStatementLine("6", "32", "With Drawn Investments", "திரும்ப பெற்ற முதலீடுகள்", "Sch 14", MoneyUtils.format(line6WithdrawnInvestments), findPrevAmount(previousYearData.receiptLines, "6"))
         )
 
         val paymentsLines = listOf(
-            RCStatementLine("1", "40", "Trade Expenses", "வியாபாரச் செலவுகள்", "Sch 8", MoneyUtils.format(line1TradeExpenses), findPrevAmount(previousYearData.paymentLines, "1"), particularsHi = "व्यापारिक व्यय"),
-            RCStatementLine("2", "42", "Establishment & Contingency Expenses", "நிர்வாக மற்றும் இதர செலவுகள்", "Sch 9", MoneyUtils.format(line2EcExpenses), findPrevAmount(previousYearData.paymentLines, "2"), particularsHi = "संस्थापन एवं आकस्मिक व्यय"),
-            RCStatementLine("2b", "44", "Audit Fees", "தணிக்கைக் கட்டணம்", "Sch 10", MoneyUtils.format(lineAuditFees), findPrevAmount(previousYearData.paymentLines, "2b"), particularsHi = "लेखा परीक्षा शुल्क"),
-            RCStatementLine("3", "", "Purchases", "கொள்முதல்கள்", "", "", "", isHeader = true, particularsHi = "क्रय / खरीद"),
-            RCStatementLine("3a", "46", "Milk Purchase Amount", "பால் கொள்முதல் பட்டுவாடா", "Sch 11", MoneyUtils.format(line3aMilkPurchase), findPrevAmount(previousYearData.paymentLines, "3a"), particularsHi = "दुग्ध क्रय भुगतान"),
-            RCStatementLine("3b", "48", "Cattle Feed Purchase", "மாட்டுத் தீவனம் கொள்முதல்", "Sch 12", MoneyUtils.format(line3bFeedPurchase), findPrevAmount(previousYearData.paymentLines, "3b"), particularsHi = "पशु आहार क्रय"),
-            RCStatementLine("3c", "50", "By-Products Purchase", "உப பொருட்கள் கொள்முதல்", "Sch 12", MoneyUtils.format(line3cByProductsPurchase), findPrevAmount(previousYearData.paymentLines, "3c"), particularsHi = "उप-उत्पाद क्रय"),
-            RCStatementLine("3d", "52", "A-Centre & Other Purchases", "A சென்டர் மற்றும் இதர கொள்முதல்", "Sch 12", MoneyUtils.format(line3dOtherPurchases), findPrevAmount(previousYearData.paymentLines, "3d"), particularsHi = "ए-केंद्र व अन्य क्रय"),
-            RCStatementLine("4", "54", "Deposits Paid & Implements Purchase", "வைப்புத் தொகை / கருவிகள்", "Sch 13", MoneyUtils.format(line4DepositsAndImplements), findPrevAmount(previousYearData.paymentLines, "4"), particularsHi = "जमा राशि व उपकरण क्रय"),
-            RCStatementLine("5a", "56", "Sundry Debtors Additions", "வரவேண்டிய இனங்கள் அதிகரிப்பு", "Sch 5", MoneyUtils.format(line5aReceivableItems), findPrevAmount(previousYearData.paymentLines, "5a"), particularsHi = "विविध देनदार वृद्धि"),
-            RCStatementLine("5b", "58", "Sundry Creditors Payments", "கொடுபட வேண்டியது வழங்கல்", "Sch 6", MoneyUtils.format(line5bPayableItems), findPrevAmount(previousYearData.paymentLines, "5b"), particularsHi = "विविध लेनदार भुगतान"),
-            RCStatementLine("6", "60", "Capital Invested in Union", "பங்குத் தொகை செலுத்தியது", "Sch 7", MoneyUtils.format(line6CapitalInvested), findPrevAmount(previousYearData.paymentLines, "6"), particularsHi = "संघ में अंशपूंजी निवेश"),
-            RCStatementLine("7", "62", "Investments Made in Bank", "செய்யப்பட்ட முதலீடுகள்", "Sch 15", MoneyUtils.format(line7InvestmentsInBank), findPrevAmount(previousYearData.paymentLines, "7"), particularsHi = "बैंक में किए गए निवेश")
+            RCStatementLine("1", "40", "Trade Expenses", "வியாபாரச் செலவுகள்", "Sch 8", MoneyUtils.format(line1TradeExpenses), findPrevAmount(previousYearData.paymentLines, "1")),
+            RCStatementLine("2", "42", "Establishment & Contingency Expenses", "நிர்வாக மற்றும் இதர செலவுகள்", "Sch 9", MoneyUtils.format(line2EcExpenses), findPrevAmount(previousYearData.paymentLines, "2")),
+            RCStatementLine("2b", "44", "Audit Fees", "தணிக்கைக் கட்டணம்", "Sch 10", MoneyUtils.format(lineAuditFees), findPrevAmount(previousYearData.paymentLines, "2b")),
+            RCStatementLine("3", "", "Purchases", "கொள்முதல்கள்", "", "", "", isHeader = true),
+            RCStatementLine("3a", "46", "Milk Purchase Amount", "பால் கொள்முதல் பட்டுவாடா", "Sch 11", MoneyUtils.format(line3aMilkPurchase), findPrevAmount(previousYearData.paymentLines, "3a")),
+            RCStatementLine("3b", "48", "Cattle Feed Purchase", "மாட்டுத் தீவனம் கொள்முதல்", "Sch 12", MoneyUtils.format(line3bFeedPurchase), findPrevAmount(previousYearData.paymentLines, "3b")),
+            RCStatementLine("3c", "50", "By-Products Purchase", "உப பொருட்கள் கொள்முதல்", "Sch 12", MoneyUtils.format(line3cByProductsPurchase), findPrevAmount(previousYearData.paymentLines, "3c")),
+            RCStatementLine("3d", "52", "A-Centre & Other Purchases", "A சென்டர் மற்றும் இதர கொள்முதல்", "Sch 12", MoneyUtils.format(line3dOtherPurchases), findPrevAmount(previousYearData.paymentLines, "3d")),
+            RCStatementLine("4", "54", "Deposits Paid & Implements Purchase", "வைப்புத் தொகை / கருவிகள்", "Sch 13", MoneyUtils.format(line4DepositsAndImplements), findPrevAmount(previousYearData.paymentLines, "4")),
+            RCStatementLine("5a", "56", "Sundry Debtors Additions", "வரவேண்டிய இனங்கள் அதிகரிப்பு", "Sch 5", MoneyUtils.format(line5aReceivableItems), findPrevAmount(previousYearData.paymentLines, "5a")),
+            RCStatementLine("5b", "58", "Sundry Creditors Payments", "கொடுபட வேண்டியது வழங்கல்", "Sch 6", MoneyUtils.format(line5bPayableItems), findPrevAmount(previousYearData.paymentLines, "5b")),
+            RCStatementLine("6", "60", "Capital Invested in Union", "பங்குத் தொகை செலுத்தியது", "Sch 7", MoneyUtils.format(line6CapitalInvested), findPrevAmount(previousYearData.paymentLines, "6")),
+            RCStatementLine("7", "62", "Investments Made in Bank", "செய்யப்பட்ட முதலீடுகள்", "Sch 15", MoneyUtils.format(line7InvestmentsInBank), findPrevAmount(previousYearData.paymentLines, "7"))
         )
 
         val statement = RCStatement(
@@ -572,7 +572,6 @@ class CalculationEngine {
         val debtorsSchedule = ScheduleReport(
             titleEn = "Sundry Debtors Schedule (Receivable Items)",
             titleTa = "வரவேண்டிய இனங்கள் இருப்பு அறிக்கை",
-            titleHi = "विविध देनदार अनुसूची (प्राप्य राशियां)",
             scheduleNumber = "Schedule 5",
             rows = debtorRows,
             totalOpening = MoneyUtils.format(totDebtorOpen),
@@ -742,7 +741,6 @@ class CalculationEngine {
         val creditorsSchedule = ScheduleReport(
             titleEn = "Sundry Creditors Schedule (Payable Items)",
             titleTa = "கொடுபட வேண்டியது இருப்பு அறிக்கை",
-            titleHi = "विविध लेनदार अनुसूची (देय राशियां)",
             scheduleNumber = "Schedule 6",
             rows = creditorRows,
             totalOpening = MoneyUtils.format(totCredOpen),
@@ -760,7 +758,6 @@ class CalculationEngine {
                     sNo = "${miscRowIdx++}",
                     nameEn = "Paisa Varavu",
                     nameTa = "பைசா வரவு",
-                    nameHi = "पैसा जमा",
                     amount = MoneyUtils.format(MoneyUtils.of(dayBookCredit.paisaVaravu))
                 )
             )
@@ -771,7 +768,6 @@ class CalculationEngine {
                     sNo = "${miscRowIdx++}",
                     nameEn = item.nameEn.ifBlank { "Other Income" },
                     nameTa = item.nameTa.ifBlank { "இதர நேரடி வரவு" },
-                    nameHi = item.nameHi.ifBlank { "अन्य प्रत्यक्ष आय" },
                     amount = MoneyUtils.format(item.amountBD())
                 )
             )
@@ -782,7 +778,6 @@ class CalculationEngine {
                     sNo = "${miscRowIdx++}",
                     nameEn = "Bank Interest & Misc Income",
                     nameTa = "வங்கி வட்டி / இதர வரவு",
-                    nameHi = "बैंक ब्याज एवं विविध आय",
                     amount = MoneyUtils.format(bankData.bankInterestMiscIncomeBD())
                 )
             )
@@ -793,7 +788,6 @@ class CalculationEngine {
                     sNo = "${miscRowIdx++}",
                     nameEn = extra.nameEn.ifBlank { "Other Bank Credit" },
                     nameTa = extra.nameTa.ifBlank { "இதர வங்கி வரவு" },
-                    nameHi = extra.nameHi.ifBlank { "अन्य बैंक जमा" },
                     amount = MoneyUtils.format(extra.amountBD())
                 )
             )
@@ -802,7 +796,6 @@ class CalculationEngine {
         val miscIncomeSchedule = ItemizedScheduleReport(
             titleEn = "Miscellaneous Income Schedule",
             titleTa = "இதர வரவுகள் அறிக்கை",
-            titleHi = "विविध आय अनुसूची",
             scheduleNumber = "Schedule 1",
             rows = miscIncomeRows,
             totalAmount = MoneyUtils.format(line1MiscIncome)
@@ -817,7 +810,6 @@ class CalculationEngine {
                     sNo = "${tradeRowIdx++}",
                     nameEn = item.nameEn,
                     nameTa = item.nameTa,
-                    nameHi = item.nameHi,
                     amount = MoneyUtils.format(item.amountBD())
                 )
             )
@@ -828,7 +820,6 @@ class CalculationEngine {
                     sNo = "${tradeRowIdx++}",
                     nameEn = "Bank Commission & Charges",
                     nameTa = "வங்கி கமிஷன் / கட்டணம்",
-                    nameHi = "बैंक कमीशन व प्रभार",
                     amount = MoneyUtils.format(bankData.bankCommissionExpensesBD())
                 )
             )
@@ -837,7 +828,6 @@ class CalculationEngine {
         val tradeExpensesSchedule = ItemizedScheduleReport(
             titleEn = "Trade Expenses Schedule",
             titleTa = "வியாபாரச் செலவுகள் அறிக்கை",
-            titleHi = "व्यापारिक व्यय अनुसूची",
             scheduleNumber = "Schedule 8",
             rows = tradeExpRows,
             totalAmount = MoneyUtils.format(line1TradeExpenses)
@@ -852,7 +842,6 @@ class CalculationEngine {
                     sNo = "${ecRowIdx++}",
                     nameEn = item.nameEn,
                     nameTa = item.nameTa,
-                    nameHi = item.nameHi,
                     amount = MoneyUtils.format(item.amountBD())
                 )
             )
@@ -861,7 +850,6 @@ class CalculationEngine {
         val ecExpensesSchedule = ItemizedScheduleReport(
             titleEn = "Establishment & Contingency Expenses Schedule",
             titleTa = "நிர்வாக மற்றும் இதர செலவுகள் அறிக்கை",
-            titleHi = "संस्थापन एवं आकस्मिक व्यय अनुसूची",
             scheduleNumber = "Schedule 9",
             rows = ecExpRows,
             totalAmount = MoneyUtils.format(line2EcExpenses)

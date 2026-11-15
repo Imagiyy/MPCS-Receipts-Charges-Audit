@@ -82,13 +82,12 @@ class DesktopAuditRepository {
         }
     }
 
-    fun addSociety(nameTa: String, nameEn: String, nameHi: String, code: String, fy: String): AuditProjectData {
+    fun addSociety(nameTa: String, nameEn: String, code: String, fy: String): AuditProjectData {
         val newProj = AuditProjectData.createCleanEmpty(
             id = "soc_${System.currentTimeMillis()}",
             code = code,
             nameTa = nameTa,
             nameEn = nameEn,
-            nameHi = nameHi,
             financialYear = fy
         )
         val updatedList = container.societies + newProj
@@ -109,7 +108,6 @@ class DesktopAuditRepository {
     fun getLanguage(): AppLanguage {
         return when (container.appLanguage) {
             "ENGLISH" -> AppLanguage.ENGLISH
-            "HINDI" -> AppLanguage.HINDI
             else -> AppLanguage.TAMIL
         }
     }

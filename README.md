@@ -1,10 +1,10 @@
 # R&C Generator (வரவுகள் / வழங்கல்கள் தணிக்கை அறிக்கை செயலி)
 ### *Primary Milk Producers Cooperative Society Receipts & Charges Audit System*
-**Trilingual Cooperative Accounting & Audit Suite · Android & Standalone Windows Desktop**
+**Bilingual Cooperative Accounting & Audit Suite · Android & Standalone Windows Desktop**
 
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Windows%20Desktop-blue.svg)](#)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2+-purple.svg)](#)
-[![Language](https://img.shields.io/badge/Languages-Tamil%20%7C%20English%20%7C%20Hindi-brightgreen.svg)](#)
+[![Language](https://img.shields.io/badge/Languages-Tamil%20%7C%20English-brightgreen.svg)](#)
 [![Math](https://img.shields.io/badge/Arithmetic-Exact%20BigDecimal%20(Scale%202)-orange.svg)](#)
 [![Audit](https://img.shields.io/badge/Status-100%25%20Balanced%20%26%20Verified-success.svg)](#)
 
@@ -12,11 +12,11 @@
 
 ## 1. Overview & Purpose
 
-The **R&C Generator** is a specialized, production-ready audit accounting platform built specifically for auditors, inspecting officers, and secretaries of **Primary Milk Producers' Cooperative Societies (MPCS / தொடக்க பால் உற்பத்தியாளர்கள் கூட்டுறவு சங்கங்கள் / प्राथमिक दुग्ध उत्पादक सहकारी समिति)**.
+The **R&C Generator** is a specialized, production-ready audit accounting platform built specifically for auditors, inspecting officers, and secretaries of **Primary Milk Producers' Cooperative Societies (MPCS / தொடக்க பால் உற்பத்தியாளர்கள் கூட்டுறவு சங்கங்கள்)**.
 
 The application ingests annual accumulated ledger figures and automates the production of the complete statutory audit report matching official cooperative audit standards:
 
-1. **Official Receipts & Charges (R&C) Statement (வரவுகள் / வழங்கல்கள் அறிக்கை)**: Two-page comparative statement layout with S.No, Ledger Folio No, Particulars in 3 languages, Schedule No, Current Year, and Comparative Previous Year columns.
+1. **Official Receipts & Charges (R&C) Statement (வரவுகள் / வழங்கல்கள் அறிக்கை)**: Two-page comparative statement layout with S.No, Ledger Folio No, Particulars in Tamil & English, Schedule No, Current Year, and Comparative Previous Year columns.
 2. **Sundry Debtors Roll-Forward Schedule (Schedule 5 - வரவேண்டிய இனங்கள் இருப்பு அறிக்கை)**: Head-wise roll-forward tracking opening balance, additions/disbursements, collections, and closing dues.
 3. **Sundry Creditors Roll-Forward Schedule (Schedule 6 - கொடுபட வேண்டியது இருப்பு அறிக்கை)**: Head-wise roll-forward tracking opening balance, additions/received amounts, payments, and closing liabilities.
 4. **Itemized Schedules 1, 8, & 9**: Detailed breakdowns for Miscellaneous Incomes (Sch 1), Trade Expenses (Sch 8), and Establishment Expenses (Sch 9).
@@ -25,7 +25,7 @@ The application ingests annual accumulated ledger figures and automates the prod
 7. **Bank Reconciliation & Cash Tie-out (வங்கி மற்றும் கைரொக்கம் ஒப்புரவு அறிக்கை)**: Passbook reconciliation with contra handling (withdrawals and cash deposits) ensuring zero unreconciled variance with physical cash in hand.
 8. **Automated Audit Check Engine**: 10 statutory validation rules (PASS / WARNING / FAIL) with real-time discrepancy detection.
 9. **Multi-Format Export Engine**:
-   - High-fidelity **A4 Landscape PDF Audit Reports** rendered with bundled Google **Noto Sans Tamil** and **Noto Sans Devanagari** TrueType fonts for native conjunct letter shaping.
+   - High-fidelity **A4 Landscape PDF Audit Reports** rendered with bundled Google **Noto Sans Tamil** TrueType font for native conjunct letter shaping.
    - Multi-worksheet **Excel XML Spreadsheets** (`.xml` / `.xls`) with tailored cooperative accounting styles.
 
 ---
@@ -35,7 +35,7 @@ The application ingests annual accumulated ledger figures and automates the prod
 ### A. Standalone Windows Desktop App
 The desktop application requires **no installation** and runs on Windows 10, Windows 11, and Windows Server (64-bit and 32-bit).
 
-* **Download Package**: Grab `RCGenerator-Windows-1.0.0.zip` or `RCGenerator.exe` from the [Latest Releases](https://github.com/Imagiyy/r-cgenerator/releases).
+* **Download Package**: Grab `RCGenerator-Windows-1.0.0.zip` or `RCGenerator.exe` from the [Public Releases](https://github.com/Imagiyy/rcgenerator-releases/releases).
 * **Launch Options**:
   - **Option 1**: Double-click **`RCGenerator.exe`** (standalone Windows PE executable).
   - **Option 2**: Double-click **`RCGenerator.bat`** (automated Java environment detector and launcher).
@@ -50,23 +50,22 @@ java -jar desktop/build/libs/RCGenerator-standalone-1.0.0.jar
 ```
 
 ### C. Android Mobile Application
-Download and install **`app-release.apk`** from [Releases](https://github.com/Imagiyy/r-cgenerator/releases) onto any Android device (Android 8.0+ / API 26+).
+Download and install **`app-release.apk`** from [Public Releases](https://github.com/Imagiyy/rcgenerator-releases/releases) onto any Android device (Android 8.0+ / API 26+).
 
 ---
 
-## 3. Trilingual Capability (தமிழ் | English | हिन्दी)
+## 3. Bilingual Capability (தமிழ் | English)
 
-The application features full trilingual support across both the Android mobile app and the Windows desktop app:
+The application features full bilingual support across both the Android mobile app and the Windows desktop app:
 
 | Language | Cooperative Name | Core Statement Name |
 | :--- | :--- | :--- |
 | **தமிழ் (Tamil)** | தொடக்க பால் உற்பத்தியாளர்கள் கூட்டுறவு சங்கம் | வரவுகள் மற்றும் வழங்கல்கள் தணிக்கை அறிக்கை |
 | **English** | Primary Milk Producers Cooperative Society | Receipts and Charges Audit Statement |
-| **हिन्दी (Hindi)** | प्राथमिक दुग्ध उत्पादक सहकारी समिति | प्राप्तियां एवं भुगतान लेखा परीक्षा विवरण |
 
-- **Instant Switching**: Switch languages on the fly from the top header dropdown without reloading or losing unsaved work.
-- **Embedded Conjunct Fonts**: Ships with offline Google Noto Sans Tamil and Noto Sans Devanagari fonts so that complex conjunct letters (மெய், உயிர்மெய், संयुक्ताक्षर) shape accurately without external network access.
-- **Localized Exports**: Export PDFs and Excel sheets in whichever language the auditor or department requires.
+- **Instant Switching**: Switch languages on the fly from the top header toggle without reloading or losing unsaved work.
+- **Embedded Conjunct Fonts**: Ships with offline Google Noto Sans Tamil fonts so that complex conjunct letters (மெய், உயிர்மெய்) shape accurately without external network access.
+- **Localized Exports**: Export PDFs and Excel sheets in Tamil or English as required.
 
 ---
 
@@ -86,7 +85,7 @@ The application features full trilingual support across both the Android mobile 
    - Cash & Bank tie-out card summarizing closing balances and contra reconciliations.
    - Quick one-click navigation shortcuts to all modules.
 2. **🏛 Society Profile Setup**:
-   - Trilingual society name, society code (e.g. `TPD 728`), village, union, auditor designation, and audit dates.
+   - Bilingual society name, society code (e.g. `TPD 728`), village, union, auditor designation, and audit dates.
    - Multi-society switcher allowing auditors to manage and toggle between multiple societies on the same device.
 3. **🥛 Milk Quantity & Value Accounting**:
    - Yearly accumulated purchases, local sales, union dispatch, and employee free milk.

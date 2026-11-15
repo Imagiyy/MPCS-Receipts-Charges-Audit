@@ -50,13 +50,6 @@ fun SchedulesScreen(
             "அட்டவணை 8: வியாபாரச் செலவு",
             "அட்டவணை 9: நிர்வாகச் செலவு"
         )
-        AppLanguage.HINDI -> listOf(
-            "अनुसूची 5: देनदार",
-            "अनुसूची 6: लेनदार",
-            "अनुसूची 1: विविध आय",
-            "अनुसूची 8: व्यापार व्यय",
-            "अनुसूची 9: स्थापना व्यय"
-        )
         AppLanguage.ENGLISH -> listOf(
             "Sch 5: Debtors",
             "Sch 6: Creditors",

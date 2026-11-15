@@ -42,7 +42,6 @@ object DesktopPdfGenerator {
             val baseFont: PDFont = try {
                 val fontStream = when (language) {
                     AppLanguage.TAMIL -> javaClass.getResourceAsStream("/fonts/NotoSansTamil.ttf")
-                    AppLanguage.HINDI -> javaClass.getResourceAsStream("/fonts/NotoSansDevanagari.ttf")
                     AppLanguage.ENGLISH -> javaClass.getResourceAsStream("/fonts/NotoSansTamil.ttf")
                 }
                 if (fontStream != null) {
@@ -57,7 +56,6 @@ object DesktopPdfGenerator {
             val boldFont: PDFont = try {
                 val fontStream = when (language) {
                     AppLanguage.TAMIL -> javaClass.getResourceAsStream("/fonts/NotoSansTamil.ttf")
-                    AppLanguage.HINDI -> javaClass.getResourceAsStream("/fonts/NotoSansDevanagari.ttf")
                     AppLanguage.ENGLISH -> javaClass.getResourceAsStream("/fonts/NotoSansTamil.ttf")
                 }
                 if (fontStream != null) {
@@ -135,13 +133,13 @@ object DesktopPdfGenerator {
             cs.beginText()
             cs.setFont(boldFont, 9f)
             cs.newLineAtOffset(leftX, curY)
-            cs.showText("RECEIPTS (வரவுகள் / प्राप्तियाँ)")
+            cs.showText("RECEIPTS (வரவுகள்)")
             cs.endText()
 
             cs.beginText()
             cs.setFont(boldFont, 9f)
             cs.newLineAtOffset(rightX, curY)
-            cs.showText("PAYMENTS (வழங்கல்கள் / भुगतान)")
+            cs.showText("PAYMENTS (வழங்கல்கள்)")
             cs.endText()
 
             curY -= 15f
@@ -318,7 +316,7 @@ ${if (stmt.isBalanced)
         <tr>
           <th style="width: 30px;">No</th>
           <th style="width: 25px;">LF</th>
-          <th>RECEIPTS (வரவுகள் / प्राप्तियाँ)</th>
+          <th>RECEIPTS (வரவுகள்)</th>
           <th style="width: 30px;">Sch</th>
           <th class="text-right" style="width: 80px;">Current (₹)</th>
           <th class="text-right" style="width: 75px;">Previous (₹)</th>
@@ -369,7 +367,7 @@ ${if (stmt.isBalanced)
         <tr>
           <th style="width: 30px;">No</th>
           <th style="width: 25px;">LF</th>
-          <th>PAYMENTS (வழங்கல்கள் / भुगतान)</th>
+          <th>PAYMENTS (வழங்கல்கள்)</th>
           <th style="width: 30px;">Sch</th>
           <th class="text-right" style="width: 80px;">Current (₹)</th>
           <th class="text-right" style="width: 75px;">Previous (₹)</th>

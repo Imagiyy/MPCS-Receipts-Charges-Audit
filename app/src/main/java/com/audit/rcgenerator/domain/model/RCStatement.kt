@@ -13,8 +13,7 @@ data class RCStatementLine(
     val currentYearAmount: String,
     val previousYearAmount: String,
     val isHeader: Boolean = false,
-    val isTotalLine: Boolean = false,
-    val particularsHi: String = ""
+    val isTotalLine: Boolean = false
 ) {
     fun currentYearBD(): BigDecimal = MoneyUtils.of(currentYearAmount)
     fun previousYearBD(): BigDecimal = MoneyUtils.of(previousYearAmount)
@@ -22,7 +21,6 @@ data class RCStatementLine(
     fun particulars(lang: AppLanguage): String = when (lang) {
         AppLanguage.ENGLISH -> particularsEn
         AppLanguage.TAMIL -> particularsTa.ifBlank { particularsEn }
-        AppLanguage.HINDI -> particularsHi.ifBlank { particularsEn }
     }
 }
 
@@ -56,4 +54,3 @@ data class RCStatement(
     fun closingBalanceCurrentBD(): BigDecimal = MoneyUtils.of(closingBalanceCurrent)
     fun grandTotalPaymentsCurrentBD(): BigDecimal = MoneyUtils.of(grandTotalPaymentsCurrent)
 }
-

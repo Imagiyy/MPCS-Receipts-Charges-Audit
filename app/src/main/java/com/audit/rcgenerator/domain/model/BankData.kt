@@ -8,7 +8,6 @@ data class BankTransactionItem(
     val id: String,
     val descriptionEn: String,
     val descriptionTa: String,
-    val descriptionHi: String = "",
     val amount: String = "0.00",
     val isDebit: Boolean, // true = bank debit (money out of bank), false = bank credit (money into bank)
     val isContra: Boolean = false,
@@ -19,7 +18,6 @@ data class BankTransactionItem(
     fun displayName(lang: AppLanguage): String = when (lang) {
         AppLanguage.ENGLISH -> descriptionEn
         AppLanguage.TAMIL -> descriptionTa.ifBlank { descriptionEn }
-        AppLanguage.HINDI -> descriptionHi.ifBlank { descriptionEn }
     }
 }
 
