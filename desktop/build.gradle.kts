@@ -181,16 +181,13 @@ tasks.register("createExe") {
 
 // Windows distribution zip task
 tasks.register<Zip>("packageDistribution") {
-    dependsOn("createExe", "fatJar")
+    dependsOn("createExe")
     archiveBaseName.set("RCGenerator-Windows")
     archiveVersion.set("1.0.0")
     destinationDirectory.set(layout.buildDirectory.dir("distributions"))
 
     from(layout.buildDirectory.dir("launch4j")) {
         include("RCGenerator.exe")
-    }
-    from(layout.buildDirectory.dir("libs")) {
-        include("RCGenerator-standalone-1.0.0.jar")
     }
     from("scripts") {
         include("RCGenerator.bat")
