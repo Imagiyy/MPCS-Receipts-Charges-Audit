@@ -12,6 +12,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStreamWriter
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 class AuditRepository(private val context: Context) {
 
@@ -22,6 +26,9 @@ class AuditRepository(private val context: Context) {
 
     private val storageFile: File
         get() = File(context.filesDir, "multi_society_audit.json")
+
+    private val backupFile: File
+        get() = File(context.filesDir, "multi_society_audit.json.bak")
 
     private val _container = MutableStateFlow(loadContainer())
 
@@ -105,13 +112,15 @@ class AuditRepository(private val context: Context) {
             container.activeSocietyId
         }
 
+        val fallbackActive = updatedList.firstOrNull { it.profile.id == newActiveId } ?: updatedList.first()
+
         val updatedContainer = container.copy(
-            activeSocietyId = newActiveId,
+            activeSocietyId = fallbackActive.profile.id,
             societies = updatedList
         )
         _container.value = updatedContainer
         _societiesList.value = updatedList
-        _projectData.value = updatedList.first { it.profile.id == newActiveId }
+        _projectData.value = fallbackActive
         saveContainer(updatedContainer)
     }
 
@@ -185,34 +194,87 @@ class AuditRepository(private val context: Context) {
     }
 
     private fun saveContainer(container: MultiSocietyContainer) {
-        try {
-            val str = json.encodeToString(MultiSocietyContainer.serializer(), container)
-            storageFile.writeText(str)
-        } catch (_: Exception) {}
+        synchronized(this) {
+            try {
+                val str = json.encodeToString(MultiSocietyContainer.serializer(), container)
+                val tempFile = File(context.filesDir, "multi_society_audit.json.tmp")
+
+                FileOutputStream(tempFile).use { fos ->
+                    OutputStreamWriter(fos, Charsets.UTF_8).use { writer ->
+                        writer.write(str)
+                        writer.flush()
+                    }
+                    try {
+                        fos.fd.sync()
+                    } catch (_: Exception) {}
+                }
+
+                if (storageFile.exists() && storageFile.length() > 0) {
+                    try {
+                        Files.copy(storageFile.toPath(), backupFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    } catch (_: Exception) {}
+                }
+
+                try {
+                    Files.move(tempFile.toPath(), storageFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                } catch (_: Exception) {
+                    Files.move(tempFile.toPath(), storageFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     private fun loadContainer(): MultiSocietyContainer {
-        return try {
+        synchronized(this) {
+            // 1. Try primary storage file
             if (storageFile.exists()) {
-                val str = storageFile.readText()
-                json.decodeFromString(MultiSocietyContainer.serializer(), str)
-            } else {
-                // Initial clean society with no dummy filler figures
-                val initialSociety = AuditProjectData.createCleanEmpty(
-                    id = "soc_default",
-                    code = "SOC 001",
-                    nameEn = "Primary Milk Producers Cooperative Society",
-                    nameTa = "தொடக்க பால் உற்பத்தியாளர்கள் கூட்டுறவு சங்கம்"
-                )
-                MultiSocietyContainer(
-                    activeSocietyId = initialSociety.profile.id,
-                    societies = listOf(initialSociety),
-                    appLanguage = "TAMIL"
-                )
+                try {
+                    val str = storageFile.readText()
+                    if (str.isNotBlank()) {
+                        val parsed = json.decodeFromString(MultiSocietyContainer.serializer(), str)
+                        if (parsed.societies.isNotEmpty()) {
+                            return parsed
+                        }
+                    }
+                } catch (_: Exception) {}
             }
-        } catch (_: Exception) {
-            val initial = AuditProjectData.createCleanEmpty()
-            MultiSocietyContainer(activeSocietyId = initial.profile.id, societies = listOf(initial))
+
+            // 2. Try recovering from backup file
+            if (backupFile.exists()) {
+                try {
+                    val str = backupFile.readText()
+                    if (str.isNotBlank()) {
+                        val parsed = json.decodeFromString(MultiSocietyContainer.serializer(), str)
+                        if (parsed.societies.isNotEmpty()) {
+                            saveContainer(parsed)
+                            return parsed
+                        }
+                    }
+                } catch (_: Exception) {}
+            }
+
+            // 3. Archive corrupted file if it exists and has content
+            if (storageFile.exists() && storageFile.length() > 0) {
+                try {
+                    val corruptArchive = File(context.filesDir, "multi_society_audit.corrupt.${System.currentTimeMillis()}.json")
+                    Files.copy(storageFile.toPath(), corruptArchive.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                } catch (_: Exception) {}
+            }
+
+            // 4. Initial clean society with no dummy filler figures
+            val initialSociety = AuditProjectData.createCleanEmpty(
+                id = "soc_default",
+                code = "SOC 001",
+                nameEn = "Primary Milk Producers Cooperative Society",
+                nameTa = "தொடக்க பால் உற்பத்தியாளர்கள் கூட்டுறவு சங்கம்"
+            )
+            val initialContainer = MultiSocietyContainer(
+                activeSocietyId = initialSociety.profile.id,
+                societies = listOf(initialSociety),
+                appLanguage = "TAMIL"
+            )
+            saveContainer(initialContainer)
+            return initialContainer
         }
     }
 

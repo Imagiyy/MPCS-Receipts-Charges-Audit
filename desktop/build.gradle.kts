@@ -38,7 +38,7 @@ sourceSets {
     }
 }
 
-val launch4jTools: Configuration by configurations.creating
+val launch4jTools: Configuration = configurations.create("launch4jTools")
 
 dependencies {
     implementation(libs.kotlinx.serialization.json)
@@ -55,6 +55,14 @@ dependencies {
     launch4jTools("net.sf.launch4j:launch4j:3.50:core")
     launch4jTools("net.sf.launch4j:launch4j:3.50:workdir-linux64")
     launch4jTools("com.thoughtworks.xstream:xstream:1.4.20")
+
+    // Testing
+    testImplementation(libs.junit5)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 // Create standalone runnable Fat JAR

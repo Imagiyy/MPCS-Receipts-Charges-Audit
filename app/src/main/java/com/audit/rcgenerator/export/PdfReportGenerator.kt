@@ -334,8 +334,11 @@ class PdfReportGenerator(private val context: Context) {
         drawPageFooter(canvas5, 5, totalPages, paint)
         pdfDocument.finishPage(page5)
 
-        pdfDocument.writeTo(outputStream)
-        pdfDocument.close()
+        try {
+            pdfDocument.writeTo(outputStream)
+        } finally {
+            pdfDocument.close()
+        }
     }
 
     private fun drawPageHeader(
