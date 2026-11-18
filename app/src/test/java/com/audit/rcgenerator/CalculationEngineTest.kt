@@ -102,6 +102,8 @@ class CalculationEngineTest {
             postingRules = rules
         )
 
+        val failures = validation.results.filter { it.status == AuditStatus.FAIL }
+        assertTrue(failures.isEmpty(), "Audit failures: ${failures.map { "${it.ruleNumber}: ${it.ruleNameEn} - ${it.detailsEn}" }}")
         assertFalse(validation.hasErrors, "Acceptance data must have zero audit failures")
         val rule1 = validation.results.find { it.ruleNumber == 1 }
         val rule2 = validation.results.find { it.ruleNumber == 2 }
@@ -370,5 +372,133 @@ class CalculationEngineTest {
         val miscRow = result.miscIncomeSchedule.rows.find { it.nameEn == "Scrap Material Sale" }
         assertNotNull(miscRow)
         assertEquals("3,200.00", miscRow?.amount)
+    }
+
+    @Test
+    fun testUnionSectionCDeductionsInSchedulesAndCurrNetCalculation() {
+        val engine = CalculationEngine()
+        val secCDeductions = listOf(
+            UnionDeductionItem("D01", "Anna Fund", "அண்ணா நிதி", "12000.00"),
+            UnionDeductionItem("D02", "By-Product", "உப பொருட்கள்", "18000.00"),
+            UnionDeductionItem("D04", "TDS Q", "டி.டி.எஸ்", "25000.00"),
+            UnionDeductionItem("D05", "Vetfen 600 Medicine", "கால்நடை மருந்து", "6500.00"),
+            UnionDeductionItem("D06", "NLM Insurance", "NLM காப்பீடு", "9000.00"),
+            UnionDeductionItem("D07", "Ex Gratia Kalaignar Fund", "கருணைத் தொகை கலைஞர் நிதி", "15000.00"),
+            UnionDeductionItem("D08", "Cattle Feed", "மாட்டுத் தீவனம்", "75000.00"),
+            UnionDeductionItem("D09", "Mineral Mixture", "தாது உப்பு", "8500.00")
+        )
+        // Total deductions = 12000 + 18000 + 25000 + 6500 + 9000 + 15000 + 75000 + 8500 = 169,000.00
+        val secDPending = listOf(
+            UnionDeductionItem("D08", "Cattle Feed", "மாட்டுத் தீவனம்", "15000.00") // 15,000 pending due
+        )
+
+        val unionData = UnionAccountData(
+            prevGross = "100000.00",
+            currGross = "5000000.00",
+            currDeductions = secCDeductions,
+            closingGrossDue = "120000.00",
+            closingDeductions = secDPending,
+            actualBankReceived = "4800000.00"
+        )
+
+        // 1. Verify currNet: All Section C deductions are deducted from Current gross sales
+        assertEquals(BigDecimal("169000.00"), unionData.sumCurrDeductionsBD())
+        assertEquals(BigDecimal("4831000.00"), unionData.currNetBD()) // 5,000,000 - 169,000 = 4,831,000.00
+
+        val result = engine.calculate(
+            profile = SampleData.getTPD728Profile(),
+            milkData = MilkData(),
+            dayBookCredit = DayBookCreditPart(),
+            dayBookDebit = DayBookDebitPart(),
+            unionData = unionData,
+            bankData = BankAccountData(),
+            manualLines = emptyList(),
+            previousYearData = PreviousYearData(),
+            debtorOpeningHeads = emptyList(),
+            creditorOpeningHeads = emptyList()
+        )
+
+        // 2. Verify Sundry Debtors (Schedule 5) contains Section C deductions
+        val debtors = result.debtorsSchedule.rows
+        assertNotNull(debtors.find { it.headId.contains("D01") }) // Anna Fund
+        assertNotNull(debtors.find { it.headId.contains("D02") }) // By-Product
+        assertNotNull(debtors.find { it.headId.contains("D04") }) // TDS Q
+        assertNotNull(debtors.find { it.headId.contains("D05") }) // Vetfen 600 Medicine
+        assertNotNull(debtors.find { it.headId.contains("D06") }) // NLM Insurance
+        assertNotNull(debtors.find { it.headId.contains("D07") }) // Ex Gratia Kalaignar Fund
+        assertNotNull(debtors.find { it.headId.contains("D08") }) // Cattle Feed
+        assertNotNull(debtors.find { it.headId.contains("D09") }) // Mineral Mixture
+
+        val feedDebtor = debtors.find { it.headId.contains("D08") }
+        assertEquals("75,000.00", feedDebtor?.additions)
+        assertEquals("75,000.00", feedDebtor?.closingBalance)
+
+        // 3. Verify Sundry Creditors (Schedule 6):
+        // All Section C items placed in Paid, EXCEPT Section D pending which is the only due
+        val creditors = result.creditorsSchedule.rows
+        val feedCreditor = creditors.find { it.headId == "UNION_DED_D08" }
+        assertNotNull(feedCreditor)
+        assertEquals("75,000.00", feedCreditor?.additions)
+        assertEquals("60,000.00", feedCreditor?.deductions) // 75,000 - 15,000 pending = 60,000 paid
+        assertEquals("15,000.00", feedCreditor?.closingBalance) // 15,000 pending due
+
+        val annaCreditor = creditors.find { it.headId == "UNION_DED_D01" }
+        assertNotNull(annaCreditor)
+        assertEquals("12,000.00", annaCreditor?.additions)
+        assertEquals("12,000.00", annaCreditor?.deductions) // No Section D pending -> fully paid
+        assertEquals("0.00", annaCreditor?.closingBalance) // 0 due
+    }
+
+    @Test
+    fun testPostingRulesMultiPlaceAndMultiEffectReflectInSchedules() {
+        val engine = CalculationEngine()
+        val customRule = PostingRule(
+            headCode = "SPECIAL_01",
+            headNameEn = "Member Welfare & Vendor Levy",
+            headNameTa = "உறுப்பினர் நலம் மற்றும் வணிகர் கட்டணம்",
+            defaultRcLine = "Payments 5a",
+            balanceEffect = BalanceEffect.NONE,
+            targetRcLines = listOf("Payments 5a", "Payments 5b"),
+            balanceEffects = listOf(BalanceEffect.INCREASES_DEBTOR, BalanceEffect.REDUCES_CREDITOR),
+            affectsSchedule5Debtors = true,
+            affectsSchedule6Creditors = true
+        )
+        val customRules = DefaultPostingRules.getDefaultRules() + customRule
+
+        val customDebit = HeadEntry(
+            code = "SPECIAL_01",
+            nameEn = "Member Welfare & Vendor Levy",
+            nameTa = "உறுப்பினர் நலம் மற்றும் வணிகர் கட்டணம்",
+            amount = "14000.00",
+            isCustom = true
+        )
+
+        val dayBookDebit = DayBookDebitPart(
+            tradeExpenses = listOf(customDebit) // Entered in trade expenses
+        )
+
+        val result = engine.calculate(
+            profile = SampleData.getTPD728Profile(),
+            milkData = MilkData(),
+            dayBookCredit = DayBookCreditPart(),
+            dayBookDebit = dayBookDebit,
+            unionData = UnionAccountData(),
+            bankData = BankAccountData(),
+            manualLines = emptyList(),
+            previousYearData = PreviousYearData(),
+            debtorOpeningHeads = emptyList(),
+            creditorOpeningHeads = emptyList(),
+            postingRules = customRules
+        )
+
+        // Must reflect in Schedule 5 (Sundry Debtors) as addition because of INCREASES_DEBTOR
+        val debtorRow = result.debtorsSchedule.rows.find { it.headId == "SPECIAL_01" }
+        assertNotNull(debtorRow, "Custom head with multi-effect must reflect in Schedule 5")
+        assertEquals("14,000.00", debtorRow?.additions)
+
+        // Must reflect in Schedule 6 (Sundry Creditors) as deduction because of REDUCES_CREDITOR
+        val creditorRow = result.creditorsSchedule.rows.find { it.headId == "SPECIAL_01" }
+        assertNotNull(creditorRow, "Custom head with multi-effect must reflect in Schedule 6")
+        assertEquals("14,000.00", creditorRow?.deductions)
     }
 }

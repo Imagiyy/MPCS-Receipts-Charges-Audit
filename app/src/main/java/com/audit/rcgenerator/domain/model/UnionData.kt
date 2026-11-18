@@ -86,12 +86,7 @@ data class UnionAccountData(
     fun sumCurrDeductionsBD(): BigDecimal {
         var total = BigDecimal.ZERO
         for (item in activeCurrDeductions()) {
-            val amt = item.amountBD()
-            if (item.isAddition) {
-                total = total.subtract(amt)
-            } else {
-                total = total.add(amt)
-            }
+            total = total.add(item.amountBD())
         }
         return total.setScale(2)
     }
@@ -150,7 +145,7 @@ data class UnionAccountData(
             UnionDeductionItem("D09", "Flag Day", "கொடி நாள் நிதி பிடித்தம்", "0.00", DeductionClass.B_RECOVERIES),
             UnionDeductionItem("D10", "Cattle Feed", "மாட்டுத் தீவனம் பிடித்தம்", "0.00", DeductionClass.A_GOODS),
             UnionDeductionItem("D11", "Mineral Mixture", "தாது உப்பு கலவை பிடித்தம்", "0.00", DeductionClass.A_GOODS),
-            UnionDeductionItem("D12", "MPCS Incentive", "கூட்டுறவு சங்க ஊக்கத்தொகை (+)", "0.00", DeductionClass.E_UNCLASSIFIED, isAddition = true),
+            UnionDeductionItem("D12", "MPCS Incentive", "கூட்டுறவு சங்க ஊக்கத்தொகை பிடித்தம்", "0.00", DeductionClass.E_UNCLASSIFIED, isAddition = false),
             UnionDeductionItem("D13", "Semen FSS", "விந்து குச்சி கொள்முதல் பிடித்தம்", "0.00", DeductionClass.A_GOODS),
             UnionDeductionItem("D14", "N2 (Liquid Nitrogen)", "திரவ நைட்ரஜன் பிடித்தம்", "0.00", DeductionClass.A_GOODS)
         )

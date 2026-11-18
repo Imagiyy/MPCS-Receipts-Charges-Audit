@@ -96,8 +96,7 @@ fun UnionAccountScreen(
         val g = MoneyUtils.of(currGross)
         var d = BigDecimal.ZERO
         for (item in currDeductions) {
-            val amt = item.amountBD()
-            if (item.isAddition) d = d.subtract(amt) else d = d.add(amt)
+            d = d.add(item.amountBD())
         }
         g.subtract(d).setScale(2)
     }

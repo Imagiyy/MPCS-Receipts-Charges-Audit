@@ -992,18 +992,123 @@ object DesktopTabPanels {
         val lang = repository.getLanguage()
         val rules = project.postingRules
 
-        val cols = arrayOf("Head Code", "Account Head Name", "Default R&C Line", "Balance Effect")
-        val model = DefaultTableModel(cols, 0)
+        val cols = arrayOf("Head Code", "Account Head Name", "Target Places / R&C Lines (இணைக்கப்படும் இடங்கள்)", "Balance Effects (இருப்பின் மீதான தாக்கங்கள்)")
+        val model = object : DefaultTableModel(cols, 0) {
+            override fun isCellEditable(row: Int, column: Int): Boolean = false
+        }
         for (r in rules) {
-            model.addRow(arrayOf(r.headCode, r.headName(lang), r.rcLine(lang), r.balanceEffect.displayName(lang)))
+            model.addRow(arrayOf(r.headCode, r.headName(lang), r.displayTargetLines(lang), r.displayEffects(lang)))
         }
         val table = JTable(model)
-        table.columnModel.getColumn(0).preferredWidth = 70
-        table.columnModel.getColumn(1).preferredWidth = 260
-        table.columnModel.getColumn(2).preferredWidth = 160
-        table.columnModel.getColumn(3).preferredWidth = 240
+        table.rowHeight = 24
+        table.columnModel.getColumn(0).preferredWidth = 65
+        table.columnModel.getColumn(1).preferredWidth = 220
+        table.columnModel.getColumn(2).preferredWidth = 320
+        table.columnModel.getColumn(3).preferredWidth = 300
 
-        val btnReset = JButton("↺ Reset to Standard Default Rules").apply {
+        fun showEditDialog(selectedRow: Int) {
+            if (selectedRow < 0 || selectedRow >= rules.size) return
+            val rule = rules[selectedRow]
+
+            val dialog = JDialog(SwingUtilities.getWindowAncestor(panel) as? java.awt.Frame, "Edit Posting Rule: ${rule.headName(lang)}", true)
+            dialog.layout = BorderLayout(10, 10)
+            dialog.setSize(580, 480)
+            dialog.setLocationRelativeTo(panel)
+
+            val form = JPanel(GridLayout(0, 1, 6, 6))
+            form.border = EmptyBorder(14, 14, 14, 14)
+
+            val tfPrimary = JTextField(rule.defaultRcLine)
+            val tfSecondary = JTextField(rule.secondaryRcLine)
+
+            form.add(JLabel("<html><b>Head Code:</b> ${rule.headCode} | <b>Name:</b> ${rule.headName(lang)}</html>"))
+            form.add(JLabel("Primary Target R&C Line (முதன்மை R&C வரி):"))
+            form.add(tfPrimary)
+            form.add(JLabel("Secondary Target Place (கூடுதல் இடம் / இரண்டாம் R&C வரி):"))
+            form.add(tfSecondary)
+
+            form.add(JLabel("<html><b>Balance Effects (Select all that apply / இருப்பின் மீதான தாக்கங்கள்):</b></html>"))
+            val activeEffects = rule.allEffects().toMutableSet()
+            val cbRedDebtor = JCheckBox("Reduces Debtor Balance / வேண்டியவை குறைகிறது (Sch 5)", activeEffects.contains(BalanceEffect.REDUCES_DEBTOR))
+            val cbIncDebtor = JCheckBox("Increases Debtor Balance / வேண்டியவை கூடுகிறது (Sch 5)", activeEffects.contains(BalanceEffect.INCREASES_DEBTOR))
+            val cbIncCreditor = JCheckBox("Increases Creditor Balance / கொடுபட வேண்டியவை கூடுகிறது (Sch 6)", activeEffects.contains(BalanceEffect.INCREASES_CREDITOR))
+            val cbRedCreditor = JCheckBox("Reduces Creditor Balance / கொடுபட வேண்டியவை குறைகிறது (Sch 6)", activeEffects.contains(BalanceEffect.REDUCES_CREDITOR))
+            val cbNone = JCheckBox("None / இல்லை (எந்த மாற்றமும் இல்லை)", activeEffects.contains(BalanceEffect.NONE))
+
+            form.add(cbRedDebtor)
+            form.add(cbIncDebtor)
+            form.add(cbIncCreditor)
+            form.add(cbRedCreditor)
+            form.add(cbNone)
+
+            val cbSch5 = JCheckBox("Direct Schedule 5: Sundry Debtors Link (அட்டவணை 5)", rule.affectsSchedule5Debtors)
+            val cbSch6 = JCheckBox("Direct Schedule 6: Sundry Creditors Link (அட்டவணை 6)", rule.affectsSchedule6Creditors)
+            form.add(JLabel("<html><b>Schedule Links (அட்டவணை இணைப்புகள்):</b></html>"))
+            form.add(cbSch5)
+            form.add(cbSch6)
+
+            val btnSaveDialog = JButton("✓ Save Changes (சேமி)").apply {
+                background = primaryGreen
+                foreground = Color.WHITE
+                font = font.deriveFont(Font.BOLD, 12f)
+                addActionListener {
+                    val effects = mutableListOf<BalanceEffect>()
+                    if (cbRedDebtor.isSelected) effects.add(BalanceEffect.REDUCES_DEBTOR)
+                    if (cbIncDebtor.isSelected) effects.add(BalanceEffect.INCREASES_DEBTOR)
+                    if (cbIncCreditor.isSelected) effects.add(BalanceEffect.INCREASES_CREDITOR)
+                    if (cbRedCreditor.isSelected) effects.add(BalanceEffect.REDUCES_CREDITOR)
+                    if (effects.isEmpty() || cbNone.isSelected) effects.add(BalanceEffect.NONE)
+
+                    val targets = mutableListOf<String>()
+                    if (tfPrimary.text.isNotBlank()) targets.add(tfPrimary.text.trim())
+                    if (tfSecondary.text.isNotBlank()) targets.add(tfSecondary.text.trim())
+                    if (cbSch5.isSelected) targets.add("Schedule 5 (Sundry Debtors)")
+                    if (cbSch6.isSelected) targets.add("Schedule 6 (Sundry Creditors)")
+
+                    val updatedRule = rule.copy(
+                        defaultRcLine = tfPrimary.text.trim(),
+                        secondaryRcLine = tfSecondary.text.trim(),
+                        targetRcLines = targets.distinct(),
+                        balanceEffects = effects.distinct(),
+                        balanceEffect = effects.firstOrNull() ?: BalanceEffect.NONE,
+                        affectsSchedule5Debtors = cbSch5.isSelected,
+                        affectsSchedule6Creditors = cbSch6.isSelected
+                    )
+
+                    val updatedRules = project.postingRules.map {
+                        if (it.headCode == rule.headCode) updatedRule else it
+                    }
+                    repository.updateActiveProject(project.copy(postingRules = updatedRules))
+                    dialog.dispose()
+                    onSaved()
+                }
+            }
+
+            dialog.add(JScrollPane(form), BorderLayout.CENTER)
+            dialog.add(btnSaveDialog, BorderLayout.SOUTH)
+            dialog.isVisible = true
+        }
+
+        table.addMouseListener(object : java.awt.event.MouseAdapter() {
+            override fun mouseClicked(e: java.awt.event.MouseEvent) {
+                if (e.clickCount == 2) {
+                    showEditDialog(table.selectedRow)
+                }
+            }
+        })
+
+        val btnEdit = JButton("✏ Edit Selected Rule (விதி திருத்தம்)").apply {
+            font = font.deriveFont(Font.BOLD, 12f)
+            addActionListener {
+                if (table.selectedRow >= 0) {
+                    showEditDialog(table.selectedRow)
+                } else {
+                    JOptionPane.showMessageDialog(panel, "Please select a rule from the table to edit.", "Select Rule", JOptionPane.WARNING_MESSAGE)
+                }
+            }
+        }
+
+        val btnReset = JButton("↺ Reset to Standard Departmental Rules").apply {
             addActionListener {
                 val opt = JOptionPane.showConfirmDialog(panel, "Reset all posting rules to Tamil Nadu Cooperative Department defaults?", "Confirm Reset", JOptionPane.YES_NO_OPTION)
                 if (opt == JOptionPane.YES_OPTION) {
@@ -1014,9 +1119,14 @@ object DesktopTabPanels {
             }
         }
 
-        panel.add(createSectionHeader("⚙ Posting Rules Configuration (கணக்கு தலைப்புகள் மற்றும் விதிகள்)", "Editable rules mapping every transaction head to its target R&C Line and Debtor/Creditor balance impact"), BorderLayout.NORTH)
+        val btnPanel = JPanel(FlowLayout(FlowLayout.RIGHT, 10, 0)).apply {
+            add(btnEdit)
+            add(btnReset)
+        }
+
+        panel.add(createSectionHeader("⚙ Posting Rules Configuration (கணக்கு தலைப்புகள் மற்றும் விதிகள்)", "Multi-place rules mapping transaction heads to multiple R&C Lines and Debtor/Creditor balance effects"), BorderLayout.NORTH)
         panel.add(JScrollPane(table), BorderLayout.CENTER)
-        panel.add(btnReset, BorderLayout.SOUTH)
+        panel.add(btnPanel, BorderLayout.SOUTH)
         return panel
     }
 }
