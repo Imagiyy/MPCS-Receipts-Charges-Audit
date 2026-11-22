@@ -179,6 +179,134 @@ data class AuditProjectData(
             )
         }
     }
+
+    /**
+     * Aggregates all saved Sundry Debtors and Creditors heads from:
+     * 1. debtorOpeningHeads & creditorOpeningHeads
+     * 2. Standard MPCS domain trading and deduction heads
+     * 3. Day Book Credit and Debit debtor/creditor lists
+     * 4. Union Account Section B, C, D deductions
+     *
+     * Enables dropdown selection in Cash Book and Union Account so that new entries
+     * automatically interlink as payables against receivables and vice-versa.
+     */
+    fun getSavedDebtorAndCreditorHeads(): List<SavedHeadOption> {
+        val list = mutableListOf<SavedHeadOption>()
+        val seen = mutableSetOf<String>()
+
+        fun addIfNew(code: String, nameEn: String, nameTa: String, isDebtor: Boolean, cls: DeductionClass = DeductionClass.A_GOODS) {
+            val cleanEn = nameEn.trim()
+            val cleanTa = nameTa.trim()
+            val key = "${cleanEn.lowercase()}_${cleanTa.lowercase()}_$isDebtor"
+            if (cleanEn.isNotBlank() && seen.add(key)) {
+                list.add(
+                    SavedHeadOption(
+                        code = code.ifBlank { "HEAD_${list.size + 1}" },
+                        nameEn = cleanEn,
+                        nameTa = cleanTa.ifBlank { cleanEn },
+                        isDebtor = isDebtor,
+                        defaultClass = cls
+                    )
+                )
+            }
+        }
+
+        // 1. From debtorOpeningHeads
+        for (h in debtorOpeningHeads) {
+            addIfNew(h.code, h.nameEn, h.nameTa, isDebtor = true)
+        }
+
+        // 2. From creditorOpeningHeads
+        for (h in creditorOpeningHeads) {
+            addIfNew(h.code, h.nameEn, h.nameTa, isDebtor = false)
+        }
+
+        // 3. Standard cooperative domain heads
+        val standardDebtors = listOf(
+            Triple("Cattle Feed", "மாட்டுத் தீவனம்", DeductionClass.A_GOODS),
+            Triple("By-Products", "உப பொருட்கள்", DeductionClass.A_GOODS),
+            Triple("Mineral Mixture", "தாது உப்பு கலவை", DeductionClass.A_GOODS),
+            Triple("Semen FSS", "விந்து உறை / குச்சி", DeductionClass.A_GOODS),
+            Triple("Anna Fund", "அண்ணா நிதி", DeductionClass.B_RECOVERIES),
+            Triple("Anna Insurance", "அண்ணா காப்பீடு", DeductionClass.B_RECOVERIES),
+            Triple("TDS Q", "வருமான வரி பிடித்தம் TDS", DeductionClass.D_TAX),
+            Triple("Vetfen 600 Medicine", "கால்நடை மருந்து Vetfen 600", DeductionClass.A_GOODS),
+            Triple("NLM Insurance", "தேசிய கால்நடை காப்பீடு", DeductionClass.B_RECOVERIES),
+            Triple("Ex Gratia", "கருணைத் தொகை", DeductionClass.B_RECOVERIES),
+            Triple("Kalaignar Fund", "கலைஞர் நிதி", DeductionClass.B_RECOVERIES),
+            Triple("Flag Day", "கொடி நாள் நிதி", DeductionClass.B_RECOVERIES),
+            Triple("Milk Deficit", "பால் பற்றாக்குறை", DeductionClass.B_RECOVERIES),
+            Triple("Member Advance", "உறுப்பினர் முன்பணம்", DeductionClass.C_ADVANCE),
+            Triple("Staff Festival Advance", "பணியாளர் பண்டிகை முன்பணம்", DeductionClass.C_ADVANCE),
+            Triple("Secretary Advance Receivable", "செயலாளர் முன்பணம் (வரவேண்டியது)", DeductionClass.C_ADVANCE)
+        )
+        for ((en, ta, cls) in standardDebtors) {
+            addIfNew("DED_${en.take(4).uppercase()}", en, ta, isDebtor = true, cls = cls)
+        }
+
+        val standardCreditors = listOf(
+            Triple("TDS", "வருமான வரி பிடித்தம்", DeductionClass.D_TAX),
+            Triple("Cattle Feed", "மாட்டுத் தீவனம்", DeductionClass.A_GOODS),
+            Triple("By Products", "உப பொருட்கள்", DeductionClass.A_GOODS),
+            Triple("Mineral Mixture", "தாது உப்பு கலவை", DeductionClass.A_GOODS),
+            Triple("Semen", "விந்து உறை", DeductionClass.A_GOODS),
+            Triple("MPCS Incentive", "கூட்டுறவு சங்க ஊக்கத்தொகை", DeductionClass.E_UNCLASSIFIED),
+            Triple("Secretary Advance Payable", "செயலாளர் முன்பணம் (கொடுபட வேண்டியது)", DeductionClass.C_ADVANCE),
+            Triple("Excess", "உபரி வரவு", DeductionClass.E_UNCLASSIFIED),
+            Triple("EPF Member Deduction", "EPF உறுப்பினர் பிடித்தம்", DeductionClass.B_RECOVERIES),
+            Triple("FBF Member Deduction", "FBF உறுப்பினர் பிடித்தம்", DeductionClass.B_RECOVERIES),
+            Triple("VCCB Loan", "வி.சி.சி.பி கடன் வரவு", DeductionClass.C_ADVANCE),
+            Triple("Payment Return", "காரணங்களால் திருப்பி வரப்பெற்ற தொகை", DeductionClass.E_UNCLASSIFIED)
+        )
+        for ((en, ta, cls) in standardCreditors) {
+            addIfNew("CRED_${en.take(4).uppercase()}", en, ta, isDebtor = false, cls = cls)
+        }
+
+        // 4. From Day Book Credit & Debit
+        for (h in dayBookCredit.debtorReceipts) addIfNew(h.code, h.nameEn, h.nameTa, isDebtor = true)
+        for (h in dayBookCredit.creditorReceipts) addIfNew(h.code, h.nameEn, h.nameTa, isDebtor = false)
+        for (h in dayBookDebit.debtorPayments) addIfNew(h.code, h.nameEn, h.nameTa, isDebtor = true)
+        for (h in dayBookDebit.creditorPayments) addIfNew(h.code, h.nameEn, h.nameTa, isDebtor = false)
+
+        // 5. From Union Account
+        for (d in unionData.currDeductions) {
+            addIfNew(d.id, d.nameEn, d.nameTa, isDebtor = true, cls = d.deductionClass)
+            addIfNew(d.id, d.nameEn, d.nameTa, isDebtor = false, cls = d.deductionClass)
+        }
+        for (d in unionData.prevDeductions) {
+            addIfNew(d.id, d.nameEn, d.nameTa, isDebtor = true, cls = d.deductionClass)
+            addIfNew(d.id, d.nameEn, d.nameTa, isDebtor = false, cls = d.deductionClass)
+        }
+        for (d in unionData.closingDeductions) {
+            addIfNew(d.id, d.nameEn, d.nameTa, isDebtor = true, cls = d.deductionClass)
+            addIfNew(d.id, d.nameEn, d.nameTa, isDebtor = false, cls = d.deductionClass)
+        }
+
+        return list.sortedWith(compareBy({ !it.isDebtor }, { it.nameEn }))
+    }
+}
+
+@Serializable
+data class SavedHeadOption(
+    val code: String,
+    val nameEn: String,
+    val nameTa: String,
+    val isDebtor: Boolean, // true = debtor (receivable), false = creditor (payable)
+    val defaultClass: DeductionClass = DeductionClass.A_GOODS
+) {
+    fun displayName(lang: AppLanguage = AppLanguage.ENGLISH): String = when (lang) {
+        AppLanguage.ENGLISH -> nameEn
+        AppLanguage.TAMIL -> nameTa.ifBlank { nameEn }
+    }
+
+    fun fullLabel(lang: AppLanguage = AppLanguage.ENGLISH): String {
+        val typeTag = if (lang == AppLanguage.ENGLISH) {
+            if (isDebtor) "[Debtor - Receivable]" else "[Creditor - Payable]"
+        } else {
+            if (isDebtor) "[வரவேண்டியது (Debtor)]" else "[கொடுபடவேண்டியது (Creditor)]"
+        }
+        return "${displayName(lang)} $typeTag"
+    }
 }
 
 @Serializable

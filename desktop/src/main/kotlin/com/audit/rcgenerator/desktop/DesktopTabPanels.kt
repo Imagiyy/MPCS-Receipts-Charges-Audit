@@ -50,6 +50,64 @@ object DesktopTabPanels {
         }
     }
 
+    /**
+     * Dialog showing already saved Sundry Debtors and Creditors in a dropdown (JComboBox).
+     * Automatically fills in English & Tamil head names, and allows custom naming.
+     * Interlinks payables against receivables and vice-versa.
+     */
+    private fun showHeadSelectionDialog(
+        parent: Component,
+        title: String,
+        heads: List<SavedHeadOption>,
+        filterDebtor: Boolean? = null
+    ): Pair<String, String>? {
+        val filtered = heads.filter { filterDebtor == null || it.isDebtor == filterDebtor }
+        val comboItems = mutableListOf<String>()
+        comboItems.add("-- Select from Saved Sundry Heads (Optional) --")
+        filtered.forEach { opt ->
+            comboItems.add("${opt.fullLabel()} (${opt.nameTa})")
+        }
+
+        val cbHeads = JComboBox(comboItems.toTypedArray())
+        val tfEn = JTextField(20)
+        val tfTa = JTextField(20)
+
+        cbHeads.addActionListener {
+            val idx = cbHeads.selectedIndex
+            if (idx > 0 && idx - 1 < filtered.size) {
+                val chosen = filtered[idx - 1]
+                tfEn.text = chosen.nameEn
+                tfTa.text = chosen.nameTa
+            }
+        }
+
+        val formPanel = JPanel(GridLayout(3, 2, 8, 8)).apply {
+            border = EmptyBorder(10, 10, 10, 10)
+            add(JLabel("Saved Sundry Heads:"))
+            add(cbHeads)
+            add(JLabel("Head Name (English):"))
+            add(tfEn)
+            add(JLabel("Head Name (Tamil):"))
+            add(tfTa)
+        }
+
+        val res = JOptionPane.showConfirmDialog(
+            parent,
+            formPanel,
+            title,
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.PLAIN_MESSAGE
+        )
+
+        return if (res == JOptionPane.OK_OPTION) {
+            val nameEn = tfEn.text.trim()
+            val nameTa = tfTa.text.trim()
+            if (nameEn.isNotBlank() || nameTa.isNotBlank()) {
+                Pair(nameEn.ifBlank { nameTa }, nameTa.ifBlank { nameEn })
+            } else null
+        } else null
+    }
+
     // ================= 1. DASHBOARD PANEL =================
     fun createDashboardPanel(
         repository: DesktopAuditRepository,
@@ -370,9 +428,9 @@ object DesktopTabPanels {
             add(JScrollPane(debtorTable).apply { preferredSize = Dimension(preferredSize.width, 160) }, BorderLayout.CENTER)
             val btnAdd = JButton("+ Add Debtor Head (Others)").apply {
                 addActionListener {
-                    val name = JOptionPane.showInputDialog(panel, "Enter new debtor head name:")
-                    if (!name.isNullOrBlank()) {
-                        debtorModel.addRow(arrayOf("C_NEW_${System.currentTimeMillis() % 1000}", name.trim(), "0.00"))
+                    val pair = showHeadSelectionDialog(panel, "Add Debtor Head (Sundry Debtors)", project.getSavedDebtorAndCreditorHeads(), filterDebtor = true)
+                    if (pair != null) {
+                        debtorModel.addRow(arrayOf("C_NEW_${System.currentTimeMillis() % 1000}", pair.first, "0.00"))
                     }
                 }
             }
@@ -391,9 +449,9 @@ object DesktopTabPanels {
             add(JScrollPane(creditorTable).apply { preferredSize = Dimension(preferredSize.width, 140) }, BorderLayout.CENTER)
             val btnAdd = JButton("+ Add Creditor Head (Others)").apply {
                 addActionListener {
-                    val name = JOptionPane.showInputDialog(panel, "Enter new creditor head name:")
-                    if (!name.isNullOrBlank()) {
-                        creditorModel.addRow(arrayOf("C_NEW_${System.currentTimeMillis() % 1000}", name.trim(), "0.00"))
+                    val pair = showHeadSelectionDialog(panel, "Add Creditor Head (Sundry Creditors)", project.getSavedDebtorAndCreditorHeads(), filterDebtor = false)
+                    if (pair != null) {
+                        creditorModel.addRow(arrayOf("C_NEW_${System.currentTimeMillis() % 1000}", pair.first, "0.00"))
                     }
                 }
             }
@@ -520,9 +578,9 @@ object DesktopTabPanels {
             add(JScrollPane(dpTable).apply { preferredSize = Dimension(preferredSize.width, 120) }, BorderLayout.CENTER)
             val btnAdd = JButton("+ Add Debtor Payment Head").apply {
                 addActionListener {
-                    val name = JOptionPane.showInputDialog(panel, "Enter new debtor paid item head:")
-                    if (!name.isNullOrBlank()) {
-                        dpModel.addRow(arrayOf("D_DP_${System.currentTimeMillis() % 1000}", name.trim(), "0.00"))
+                    val pair = showHeadSelectionDialog(panel, "Add Debtor Payment Head", project.getSavedDebtorAndCreditorHeads(), filterDebtor = true)
+                    if (pair != null) {
+                        dpModel.addRow(arrayOf("D_DP_${System.currentTimeMillis() % 1000}", pair.first, "0.00"))
                     }
                 }
             }
@@ -541,9 +599,9 @@ object DesktopTabPanels {
             add(JScrollPane(cpTable).apply { preferredSize = Dimension(preferredSize.width, 100) }, BorderLayout.CENTER)
             val btnAdd = JButton("+ Add Creditor Payment Head").apply {
                 addActionListener {
-                    val name = JOptionPane.showInputDialog(panel, "Enter new creditor paid item head:")
-                    if (!name.isNullOrBlank()) {
-                        cpModel.addRow(arrayOf("D_CP_${System.currentTimeMillis() % 1000}", name.trim(), "0.00"))
+                    val pair = showHeadSelectionDialog(panel, "Add Creditor Payment Head", project.getSavedDebtorAndCreditorHeads(), filterDebtor = false)
+                    if (pair != null) {
+                        cpModel.addRow(arrayOf("D_CP_${System.currentTimeMillis() % 1000}", pair.first, "0.00"))
                     }
                 }
             }
@@ -594,25 +652,31 @@ object DesktopTabPanels {
 
         // Section B: Previous Year
         val pSecB = JPanel(GridLayout(2, 2, 8, 8)).apply {
-            border = CompoundBorder(TitledBorder(LineBorder(primaryGreen, 1, true), " Section B: Previous Year Receivables & Deductions "), EmptyBorder(8, 8, 8, 8))
+            border = CompoundBorder(TitledBorder(LineBorder(primaryGreen, 1, true), " Section B: Previous Year Receivables & Deductions (Net = Gross - Deds + Add_Amount) "), EmptyBorder(8, 8, 8, 8))
             background = Color.WHITE
         }
         val tfPrevGross = JTextField(u.prevGross, 12)
+        val tfPrevAddAmount = JTextField(u.prevAddAmount, 12)
         pSecB.add(JLabel("Prev_Gross (Gross receivable c/f from prev year):"))
         pSecB.add(tfPrevGross)
+        pSecB.add(JLabel("Prev_Add_Amount (Added amount to net):"))
+        pSecB.add(tfPrevAddAmount)
         scrollBox.add(pSecB)
         scrollBox.add(Box.createVerticalStrut(10))
 
         // Section C: Current Year
         val pSecC = JPanel(BorderLayout(6, 6)).apply {
-            border = CompoundBorder(TitledBorder(LineBorder(primaryGreen, 1, true), " Section C: Current Year Union Milk Sales & Deductions "), EmptyBorder(8, 8, 8, 8))
+            border = CompoundBorder(TitledBorder(LineBorder(primaryGreen, 1, true), " Section C: Current Year Union Milk Sales & Deductions (Net = Gross - Deds + Add_Amount) "), EmptyBorder(8, 8, 8, 8))
             background = Color.WHITE
         }
         val tfCurrGross = JTextField(u.currGross, 12)
-        val pTopC = JPanel(GridLayout(1, 2, 8, 8)).apply {
+        val tfCurrAddAmount = JTextField(u.currAddAmount, 12)
+        val pTopC = JPanel(GridLayout(2, 2, 8, 8)).apply {
             isOpaque = false
             add(JLabel("Curr_Gross (Current year gross union sales):"))
             add(tfCurrGross)
+            add(JLabel("Curr_Add_Amount (Added amount to net):"))
+            add(tfCurrAddAmount)
         }
         pSecC.add(pTopC, BorderLayout.NORTH)
 
@@ -622,11 +686,11 @@ object DesktopTabPanels {
         val dedTable = JTable(dedModel)
         pSecC.add(JScrollPane(dedTable).apply { preferredSize = Dimension(preferredSize.width, 160) }, BorderLayout.CENTER)
 
-        val btnAddDed = JButton("+ Add Custom Deduction Item").apply {
+        val btnAddDed = JButton("+ Add Custom Item (Saved Heads / New)").apply {
             addActionListener {
-                val name = JOptionPane.showInputDialog(panel, "Enter new deduction item name:")
-                if (!name.isNullOrBlank()) {
-                    dedModel.addRow(arrayOf("DED_${System.currentTimeMillis() % 1000}", "OTHERS", name.trim(), "0.00"))
+                val pair = showHeadSelectionDialog(panel, "Add Union Item (Deduction / Addition)", project.getSavedDebtorAndCreditorHeads())
+                if (pair != null) {
+                    dedModel.addRow(arrayOf("DED_${System.currentTimeMillis() % 1000}", "A_GOODS", pair.first, "0.00"))
                 }
             }
         }
@@ -635,14 +699,17 @@ object DesktopTabPanels {
         scrollBox.add(Box.createVerticalStrut(10))
 
         // Section D: Closing Pending Dues
-        val pSecD = JPanel(GridLayout(2, 2, 8, 8)).apply {
-            border = CompoundBorder(TitledBorder(LineBorder(primaryGreen, 1, true), " Section D: Closing Pending Dues (Carry forward to next year) "), EmptyBorder(8, 8, 8, 8))
+        val pSecD = JPanel(GridLayout(3, 2, 8, 8)).apply {
+            border = CompoundBorder(TitledBorder(LineBorder(primaryGreen, 1, true), " Section D: Closing Pending Dues (Net = Gross_Due - Deds + Add_Amount) "), EmptyBorder(8, 8, 8, 8))
             background = Color.WHITE
         }
         val tfClosingGrossDue = JTextField(u.closingGrossDue, 12)
+        val tfClosingAddAmount = JTextField(u.closingAddAmount, 12)
         val tfActualBankRec = JTextField(u.actualBankReceived, 12)
         pSecD.add(JLabel("Closing_Gross_Due (Unpaid gross receivable at year end):"))
         pSecD.add(tfClosingGrossDue)
+        pSecD.add(JLabel("Closing_Add_Amount (Added amount to net):"))
+        pSecD.add(tfClosingAddAmount)
         pSecD.add(JLabel("Actual Bank Received (for variance tie-out):"))
         pSecD.add(tfActualBankRec)
         scrollBox.add(pSecD)
@@ -664,9 +731,12 @@ object DesktopTabPanels {
             }
             val updated = u.copy(
                 prevGross = tfPrevGross.text.trim(),
+                prevAddAmount = tfPrevAddAmount.text.trim(),
                 currGross = tfCurrGross.text.trim(),
+                currAddAmount = tfCurrAddAmount.text.trim(),
                 currDeductions = deductions,
                 closingGrossDue = tfClosingGrossDue.text.trim(),
+                closingAddAmount = tfClosingAddAmount.text.trim(),
                 actualBankReceived = tfActualBankRec.text.trim()
             )
             repository.updateActiveProject(project.copy(unionData = updated))

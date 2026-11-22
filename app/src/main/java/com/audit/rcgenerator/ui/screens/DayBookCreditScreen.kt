@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.audit.rcgenerator.domain.model.AppLanguage
 import com.audit.rcgenerator.domain.model.HeadEntry
 import com.audit.rcgenerator.ui.components.MoneyInputField
+import com.audit.rcgenerator.ui.components.SavedHeadDropdownSelector
 import com.audit.rcgenerator.ui.components.SectionHeader
 import com.audit.rcgenerator.ui.components.SectionSaveButton
 import com.audit.rcgenerator.ui.theme.TamilFontFamily
@@ -384,6 +385,12 @@ fun DayBookCreditScreen(
 
     // Add Custom Head Dialog
     if (showAddDialog) {
+        val savedHeads = remember(projectData) { projectData.getSavedDebtorAndCreditorHeads() }
+        val filteredHeads = when (addTargetCategory) {
+            "DEBTOR" -> savedHeads.filter { it.isDebtor }
+            "CREDITOR" -> savedHeads.filter { !it.isDebtor }
+            else -> savedHeads
+        }
         val dialogTitle = when (addTargetCategory) {
             "DIRECT_INCOME" -> if (isEn) "Add Other Direct Income" else "கூடுதல் நேரடி வரவு இனம்"
             "DEBTOR" -> if (isEn) "Add Other Debtor Collection" else "கூடுதல் வரவேண்டிய இனம் (Debtor)"
@@ -396,6 +403,17 @@ fun DayBookCreditScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SavedHeadDropdownSelector(
+                        heads = filteredHeads,
+                        selectedHeadName = newHeadNameEn.ifBlank { newHeadNameTa },
+                        onHeadSelected = { selected ->
+                            newHeadNameEn = selected.nameEn
+                            newHeadNameTa = selected.nameTa
+                        },
+                        label = if (isEn) "Select from Saved Sundry Heads (Optional)" else "சேமிக்கப்பட்ட கணக்கு தலைப்புகளில் இருந்து தேர்வு செய்க",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
                     OutlinedTextField(
                         value = newHeadNameEn,
                         onValueChange = { newHeadNameEn = it },

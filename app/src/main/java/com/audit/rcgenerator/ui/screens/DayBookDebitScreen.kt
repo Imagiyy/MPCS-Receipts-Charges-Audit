@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.audit.rcgenerator.domain.model.AppLanguage
 import com.audit.rcgenerator.domain.model.HeadEntry
 import com.audit.rcgenerator.ui.components.MoneyInputField
+import com.audit.rcgenerator.ui.components.SavedHeadDropdownSelector
 import com.audit.rcgenerator.ui.components.SectionHeader
 import com.audit.rcgenerator.ui.components.SectionSaveButton
 import com.audit.rcgenerator.ui.theme.TamilFontFamily
@@ -480,6 +481,12 @@ fun DayBookDebitScreen(
 
     // Add Custom Head Dialog
     if (showAddDialog) {
+        val savedHeads = remember(projectData) { projectData.getSavedDebtorAndCreditorHeads() }
+        val filteredHeads = when (addTargetCategory) {
+            "DEBTOR" -> savedHeads.filter { it.isDebtor }
+            "CREDITOR" -> savedHeads.filter { !it.isDebtor }
+            else -> savedHeads
+        }
         val dialogTitle = when (addTargetCategory) {
             "TRADE" -> if (isEn) "Add Other Trade Expense" else "கூடுதல் வியாபாரச் செலவு இனம்"
             "EC" -> if (isEn) "Add Other E&C Expense" else "கூடுதல் நிர்வாகச் செலவு இனம்"
@@ -493,6 +500,17 @@ fun DayBookDebitScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SavedHeadDropdownSelector(
+                        heads = filteredHeads,
+                        selectedHeadName = newHeadNameEn.ifBlank { newHeadNameTa },
+                        onHeadSelected = { selected ->
+                            newHeadNameEn = selected.nameEn
+                            newHeadNameTa = selected.nameTa
+                        },
+                        label = if (isEn) "Select from Saved Sundry Heads (Optional)" else "சேமிக்கப்பட்ட கணக்கு தலைப்புகளில் இருந்து தேர்வு செய்க",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
                     OutlinedTextField(
                         value = newHeadNameEn,
                         onValueChange = { newHeadNameEn = it },

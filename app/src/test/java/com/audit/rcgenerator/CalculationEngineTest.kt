@@ -651,4 +651,69 @@ class CalculationEngineTest {
         assertNotNull(semenDebtor, "Semen must be in Debtors schedule")
         assertEquals("100.00", semenDebtor?.additions)
     }
+
+    @Test
+    fun testUnionAccountAddAmountCalculations() {
+        // Test Add Amount in Section B, C, D: Net = Gross - Deductions + Add Amount
+        val union = UnionAccountData(
+            prevGross = "10000.00",
+            prevDeductions = listOf(
+                UnionDeductionItem(id = "P1", nameEn = "TDS", nameTa = "TDS", amount = "500.00", isAddition = false)
+            ),
+            prevAddAmount = "200.00",
+            currGross = "120000.00",
+            currDeductions = listOf(
+                UnionDeductionItem(id = "C1", nameEn = "Cattle Feed", nameTa = "மாட்டுத் தீவனம்", amount = "6000.00", isAddition = false),
+                UnionDeductionItem(id = "C2", nameEn = "TDS", nameTa = "TDS", amount = "400.00", isAddition = false),
+                UnionDeductionItem(id = "C3", nameEn = "Quality Incentive", nameTa = "தர ஊக்கத்தொகை", amount = "1000.00", isAddition = true)
+            ),
+            currAddAmount = "500.00",
+            closingGrossDue = "8000.00",
+            closingDeductions = listOf(
+                UnionDeductionItem(id = "D1", nameEn = "TDS", nameTa = "TDS", amount = "250.00", isAddition = false)
+            ),
+            closingAddAmount = "300.00",
+            actualBankReceived = "115150.00"
+        )
+
+        // Prev Net = 10000 - 500 + 200 = 9700.00
+        assertEquals("9,700.00", MoneyUtils.format(union.prevNetBD()))
+
+        // Curr Deductions: non-addition = 6000 + 400 = 6400
+        // Curr Additions: item addition (1000) + currAddAmount (500) = 1500
+        // Curr Net = 120000 - 6400 + 1500 = 115100.00
+        assertEquals("115,100.00", MoneyUtils.format(union.currNetBD()))
+
+        // Closing Net = 8000 - 250 + 300 = 8050.00
+        assertEquals("8,050.00", MoneyUtils.format(union.closingNetReceivableBD()))
+
+        // Expected Bank Receipt = PrevNet (9700) + CurrNet (115100) - ClosingNet (8050) = 116750.00
+        assertEquals("116,750.00", MoneyUtils.format(union.expectedBankReceiptBD()))
+    }
+
+    @Test
+    fun testSavedDebtorAndCreditorHeadsDropdown() {
+        val project = SampleData.getSampleProjectData()
+        val savedHeads = project.getSavedDebtorAndCreditorHeads()
+
+        assertTrue(savedHeads.isNotEmpty(), "Saved heads list must not be empty")
+
+        // Must contain both debtors and creditors
+        val debtors = savedHeads.filter { it.isDebtor }
+        val creditors = savedHeads.filter { !it.isDebtor }
+
+        assertTrue(debtors.isNotEmpty(), "Must contain debtor heads")
+        assertTrue(creditors.isNotEmpty(), "Must contain creditor heads")
+
+        // Check standard trading heads
+        assertTrue(debtors.any { it.nameEn.contains("Cattle Feed", ignoreCase = true) })
+        assertTrue(creditors.any { it.nameEn.contains("TDS", ignoreCase = true) })
+
+        // Check labels
+        val sampleDebtor = debtors.first()
+        assertTrue(sampleDebtor.fullLabel().contains("[Debtor - Receivable]"), "Debtor label must indicate Debtor - Receivable")
+
+        val sampleCreditor = creditors.first()
+        assertTrue(sampleCreditor.fullLabel().contains("[Creditor - Payable]"), "Creditor label must indicate Creditor - Payable")
+    }
 }

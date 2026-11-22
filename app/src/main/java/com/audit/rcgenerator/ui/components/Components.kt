@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -14,7 +14,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.audit.rcgenerator.domain.model.AppLanguage
 import com.audit.rcgenerator.domain.model.AuditStatus
+import com.audit.rcgenerator.domain.model.SavedHeadOption
 import com.audit.rcgenerator.ui.theme.BalanceGreen
 import com.audit.rcgenerator.ui.theme.CooperativePrimary
 import com.audit.rcgenerator.ui.theme.ErrorRed
@@ -190,5 +192,103 @@ fun SectionSaveButton(
             fontFamily = TamilFontFamily
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SavedHeadDropdownSelector(
+    options: List<SavedHeadOption>,
+    onSelectOption: (SavedHeadOption) -> Unit,
+    isEn: Boolean = true,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    initialSelectedText: String = ""
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var selectedText by remember(initialSelectedText) { mutableStateOf(initialSelectedText) }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = modifier.fillMaxWidth()
+    ) {
+        OutlinedTextField(
+            value = selectedText,
+            onValueChange = {},
+            readOnly = true,
+            label = {
+                Text(
+                    text = label ?: (if (isEn) "Pick from Saved Debtors/Creditors" else "சேமிக்கப்பட்ட தலைப்புகள் (Debtors/Creditors)"),
+                    fontFamily = if (isEn) null else TamilFontFamily,
+                    fontSize = 11.5.sp
+                )
+            },
+            placeholder = {
+                Text(
+                    text = if (isEn) "-- Choose existing account head --" else "-- சேமிக்கப்பட்ட தலைப்பைத் தேர்ந்தெடுக்கவும் --",
+                    fontSize = 11.sp,
+                    fontFamily = if (isEn) null else TamilFontFamily
+                )
+            },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+            modifier = Modifier
+                .menuAnchor()
+                .fillMaxWidth()
+        )
+
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.heightIn(max = 280.dp)
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(
+                                text = option.fullLabel(if (isEn) AppLanguage.ENGLISH else AppLanguage.TAMIL),
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                fontFamily = if (isEn) null else TamilFontFamily
+                            )
+                            if (!isEn && option.nameEn.isNotBlank()) {
+                                Text(
+                                    text = option.nameEn,
+                                    fontSize = 10.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                        }
+                    },
+                    onClick = {
+                        selectedText = option.displayName(if (isEn) AppLanguage.ENGLISH else AppLanguage.TAMIL)
+                        expanded = false
+                        onSelectOption(option)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SavedHeadDropdownSelector(
+    heads: List<SavedHeadOption>,
+    selectedHeadName: String = "",
+    onHeadSelected: (SavedHeadOption) -> Unit,
+    label: String? = null,
+    isEn: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    SavedHeadDropdownSelector(
+        options = heads,
+        onSelectOption = onHeadSelected,
+        isEn = isEn,
+        modifier = modifier,
+        label = label,
+        initialSelectedText = selectedHeadName
+    )
 }
 

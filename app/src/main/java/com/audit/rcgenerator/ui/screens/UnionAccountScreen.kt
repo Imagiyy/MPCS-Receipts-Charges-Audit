@@ -23,6 +23,7 @@ import com.audit.rcgenerator.domain.model.DeductionClass
 import com.audit.rcgenerator.domain.model.MoneyUtils
 import com.audit.rcgenerator.domain.model.UnionDeductionItem
 import com.audit.rcgenerator.ui.components.MoneyInputField
+import com.audit.rcgenerator.ui.components.SavedHeadDropdownSelector
 import com.audit.rcgenerator.ui.components.SectionHeader
 import com.audit.rcgenerator.ui.components.SectionSaveButton
 import com.audit.rcgenerator.ui.theme.BalanceGreen
@@ -44,19 +45,22 @@ fun UnionAccountScreen(
 
     var prevGross by remember(union) { mutableStateOf(union.prevGrossBD().toPlainString()) }
     val prevDeductions = remember(union) { union.prevDeductions.toMutableStateList() }
+    var prevAddAmount by remember(union) { mutableStateOf(union.prevAddAmount) }
 
     var currGross by remember(union) {
         val g = union.currGrossBD(autoGrossMilk)
         mutableStateOf(if (g.compareTo(BigDecimal.ZERO) != 0) g.toPlainString() else autoGrossMilk.toPlainString())
     }
     val currDeductions = remember(union) { union.activeCurrDeductions().toMutableStateList() }
+    var currAddAmount by remember(union) { mutableStateOf(union.currAddAmount) }
 
     var closingGrossDue by remember(union) { mutableStateOf(union.closingGrossDue) }
     val closingDeductions = remember(union) { union.closingDeductions.toMutableStateList() }
+    var closingAddAmount by remember(union) { mutableStateOf(union.closingAddAmount) }
 
     var actualBankReceived by remember(union) { mutableStateOf(union.actualBankReceivedBD().toPlainString()) }
 
-    // Dialog for adding custom deduction
+    // Dialog for adding custom deduction or addition
     var showAddDialog by remember { mutableStateOf(false) }
     var addTargetSection by remember { mutableStateOf("CURR") } // "PREV", "CURR", "CLOSING"
     var newDedNameEn by remember { mutableStateOf("") }
@@ -72,10 +76,13 @@ fun UnionAccountScreen(
             union.copy(
                 prevGross = prevGross,
                 prevDeductions = prevDeductions.toList(),
+                prevAddAmount = prevAddAmount,
                 currGross = currGross,
                 currDeductions = currDeductions.toList(),
+                currAddAmount = currAddAmount,
                 closingGrossDue = closingGrossDue,
                 closingDeductions = closingDeductions.toList(),
+                closingAddAmount = closingAddAmount,
                 actualBankReceived = actualBankReceived,
                 openingReceivable = prevGross,
                 deductions = currDeductions.toList(),
@@ -84,28 +91,35 @@ fun UnionAccountScreen(
         )
     }
 
-    // Calculations for live display
-    val prevNet = remember(prevGross, prevDeductions.toList()) {
+    // Calculations for live display: Net = Gross - Deductions + Add_Amount
+    val prevNet = remember(prevGross, prevDeductions.toList(), prevAddAmount) {
         val g = MoneyUtils.of(prevGross)
         var d = BigDecimal.ZERO
-        for (item in prevDeductions) d = d.add(item.amountBD())
-        g.subtract(d).setScale(2)
+        var a = MoneyUtils.of(prevAddAmount)
+        for (item in prevDeductions) {
+            if (item.isAddition) a = a.add(item.amountBD()) else d = d.add(item.amountBD())
+        }
+        g.subtract(d).add(a).setScale(2)
     }
 
-    val currNet = remember(currGross, currDeductions.toList()) {
+    val currNet = remember(currGross, currDeductions.toList(), currAddAmount) {
         val g = MoneyUtils.of(currGross)
         var d = BigDecimal.ZERO
+        var a = MoneyUtils.of(currAddAmount)
         for (item in currDeductions) {
-            d = d.add(item.amountBD())
+            if (item.isAddition) a = a.add(item.amountBD()) else d = d.add(item.amountBD())
         }
-        g.subtract(d).setScale(2)
+        g.subtract(d).add(a).setScale(2)
     }
 
-    val closingNet = remember(closingGrossDue, closingDeductions.toList()) {
+    val closingNet = remember(closingGrossDue, closingDeductions.toList(), closingAddAmount) {
         val g = MoneyUtils.of(closingGrossDue)
         var d = BigDecimal.ZERO
-        for (item in closingDeductions) d = d.add(item.amountBD())
-        g.subtract(d).setScale(2)
+        var a = MoneyUtils.of(closingAddAmount)
+        for (item in closingDeductions) {
+            if (item.isAddition) a = a.add(item.amountBD()) else d = d.add(item.amountBD())
+        }
+        g.subtract(d).add(a).setScale(2)
     }
 
     val expectedBankReceipt = remember(prevNet, currNet, closingNet) {
@@ -266,24 +280,42 @@ fun UnionAccountScreen(
                             fontFamily = if (isEn) null else TamilFontFamily
                         )
                         Text(
-                            text = "Prev_Net = Prev_Gross - Sum(Prev_Deductions)",
+                            text = "Prev_Net = Prev_Gross - Sum(Prev_Deductions) + Prev_Add_Amount",
                             fontSize = 11.sp,
                             color = Color.Gray
                         )
                     }
-                    Button(
-                        onClick = {
-                            addTargetSection = "PREV"
-                            newDedNameEn = ""
-                            newDedNameTa = ""
-                            newDedAmount = "0.00"
-                            showAddDialog = true
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (isEn) "Add Deduction" else "பிடித்தம் சேர்", fontSize = 12.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Button(
+                            onClick = {
+                                addTargetSection = "PREV"
+                                newDedNameEn = ""
+                                newDedNameTa = ""
+                                newDedAmount = "0.00"
+                                newDedIsAddition = false
+                                showAddDialog = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text(if (isEn) "Deduction" else "பிடித்தம்", fontSize = 11.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                addTargetSection = "PREV"
+                                newDedNameEn = ""
+                                newDedNameTa = ""
+                                newDedAmount = "0.00"
+                                newDedIsAddition = true
+                                showAddDialog = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text(if (isEn) "+ Add Amount" else "+ சேர்த்த தொகை", fontSize = 11.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                        }
                     }
                 }
 
@@ -292,6 +324,13 @@ fun UnionAccountScreen(
                     labelTa = "சென்ற ஆண்டிலிருந்து எடுத்துவரப்பட்ட மொத்த நிலுவை",
                     value = prevGross,
                     onValueChange = { prevGross = it; saveChanges() }
+                )
+
+                MoneyInputField(
+                    labelEn = "Prev_Add_Amount: Additional amount added to Net",
+                    labelTa = "சென்ற ஆண்டு கூடுதல் சேர்த்த தொகை (Prev Add Amount)",
+                    value = prevAddAmount,
+                    onValueChange = { prevAddAmount = it; saveChanges() }
                 )
 
                 if (prevDeductions.isNotEmpty()) {
@@ -377,24 +416,42 @@ fun UnionAccountScreen(
                             fontFamily = if (isEn) null else TamilFontFamily
                         )
                         Text(
-                            text = "Curr_Net = Curr_Gross - Sum(Curr_Deductions)",
+                            text = "Curr_Net = Curr_Gross - Sum(Curr_Deductions) + Curr_Add_Amount",
                             fontSize = 11.sp,
                             color = Color.Gray
                         )
                     }
-                    Button(
-                        onClick = {
-                            addTargetSection = "CURR"
-                            newDedNameEn = ""
-                            newDedNameTa = ""
-                            newDedAmount = "0.00"
-                            showAddDialog = true
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (isEn) "Add Deduction / Other" else "கூடுதல் பிடித்தம்", fontSize = 12.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Button(
+                            onClick = {
+                                addTargetSection = "CURR"
+                                newDedNameEn = ""
+                                newDedNameTa = ""
+                                newDedAmount = "0.00"
+                                newDedIsAddition = false
+                                showAddDialog = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text(if (isEn) "Deduction" else "பிடித்தம்", fontSize = 11.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                addTargetSection = "CURR"
+                                newDedNameEn = ""
+                                newDedNameTa = ""
+                                newDedAmount = "0.00"
+                                newDedIsAddition = true
+                                showAddDialog = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text(if (isEn) "+ Add Amount" else "+ சேர்த்த தொகை", fontSize = 11.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                        }
                     }
                 }
 
@@ -403,6 +460,13 @@ fun UnionAccountScreen(
                     labelTa = "நடப்பு ஆண்டு மொத்த ஒன்றிய பால் விற்பனை (Curr_Gross)",
                     value = currGross,
                     onValueChange = { currGross = it; saveChanges() }
+                )
+
+                MoneyInputField(
+                    labelEn = "Curr_Add_Amount: Additional amounts / Incentives added to Net",
+                    labelTa = "நடப்பு ஆண்டு கூடுதல் சேர்த்த தொகை (Curr Add Amount)",
+                    value = currAddAmount,
+                    onValueChange = { currAddAmount = it; saveChanges() }
                 )
 
                 Text(
@@ -489,24 +553,42 @@ fun UnionAccountScreen(
                             fontFamily = if (isEn) null else TamilFontFamily
                         )
                         Text(
-                            text = "Closing_Net = Closing_Gross_Due - Sum(Closing_Deductions)",
+                            text = "Closing_Net = Closing_Gross_Due - Sum(Closing_Deductions) + Closing_Add_Amount",
                             fontSize = 11.sp,
                             color = Color.Gray
                         )
                     }
-                    Button(
-                        onClick = {
-                            addTargetSection = "CLOSING"
-                            newDedNameEn = ""
-                            newDedNameTa = ""
-                            newDedAmount = "0.00"
-                            showAddDialog = true
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (isEn) "Add Deduction" else "பிடித்தம் சேர்", fontSize = 12.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Button(
+                            onClick = {
+                                addTargetSection = "CLOSING"
+                                newDedNameEn = ""
+                                newDedNameTa = ""
+                                newDedAmount = "0.00"
+                                newDedIsAddition = false
+                                showAddDialog = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text(if (isEn) "Deduction" else "பிடித்தம்", fontSize = 11.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                addTargetSection = "CLOSING"
+                                newDedNameEn = ""
+                                newDedNameTa = ""
+                                newDedAmount = "0.00"
+                                newDedIsAddition = true
+                                showAddDialog = true
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text(if (isEn) "+ Add Amount" else "+ சேர்த்த தொகை", fontSize = 11.sp, fontFamily = if (isEn) null else TamilFontFamily)
+                        }
                     }
                 }
 
@@ -515,6 +597,13 @@ fun UnionAccountScreen(
                     labelTa = "ஆண்டு இறுதியில் வழங்கப்படாமல் உள்ள மொத்த நிலுவை",
                     value = closingGrossDue,
                     onValueChange = { closingGrossDue = it; saveChanges() }
+                )
+
+                MoneyInputField(
+                    labelEn = "Closing_Add_Amount: Additional amount added to Net",
+                    labelTa = "ஆண்டு இறுதி கூடுதல் சேர்த்த தொகை (Closing Add Amount)",
+                    value = closingAddAmount,
+                    onValueChange = { closingAddAmount = it; saveChanges() }
                 )
 
                 if (closingDeductions.isNotEmpty()) {
@@ -580,32 +669,45 @@ fun UnionAccountScreen(
         }
     }
 
-    // Add Custom Deduction Dialog
+    // Add Custom Deduction / Addition Dialog
     if (showAddDialog) {
+        val savedHeads = remember(projectData) { projectData.getSavedDebtorAndCreditorHeads() }
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
             title = {
                 Text(
                     text = when (addTargetSection) {
-                        "PREV" -> if (isEn) "Add Deduction (Previous Year)" else "சென்ற ஆண்டு நிலுவை பிடித்தம்"
-                        "CLOSING" -> if (isEn) "Add Deduction (Closing Pending)" else "இறுதி நிலுவை பிடித்தம்"
-                        else -> if (isEn) "Add Deduction / Other (Current Year)" else "கூடுதல் ஒன்றிய பிடித்தம் (Others)"
+                        "PREV" -> if (newDedIsAddition) (if (isEn) "Add Addition (Previous Year)" else "சென்ற ஆண்டு சேர்த்த தொகை") else (if (isEn) "Add Deduction (Previous Year)" else "சென்ற ஆண்டு நிலுவை பிடித்தம்")
+                        "CLOSING" -> if (newDedIsAddition) (if (isEn) "Add Addition (Closing Pending)" else "இறுதி நிலுவை சேர்த்த தொகை") else (if (isEn) "Add Deduction (Closing Pending)" else "இறுதி நிலுவை பிடித்தம்")
+                        else -> if (newDedIsAddition) (if (isEn) "Add Addition (Current Year)" else "நடப்பு ஆண்டு சேர்த்த தொகை") else (if (isEn) "Add Deduction / Other (Current Year)" else "கூடுதல் ஒன்றிய பிடித்தம் (Others)")
                     },
                     fontFamily = if (isEn) null else TamilFontFamily
                 )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SavedHeadDropdownSelector(
+                        heads = savedHeads,
+                        selectedHeadName = newDedNameEn.ifBlank { newDedNameTa },
+                        onHeadSelected = { selected ->
+                            newDedNameEn = selected.nameEn
+                            newDedNameTa = selected.nameTa
+                            newDedClass = selected.defaultClass
+                        },
+                        label = if (isEn) "Select from Saved Sundry Heads (Optional)" else "சேமிக்கப்பட்ட கணக்கு தலைப்புகளில் இருந்து தேர்வு செய்க",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
                     OutlinedTextField(
                         value = newDedNameEn,
                         onValueChange = { newDedNameEn = it },
-                        label = { Text("Deduction Name (English)") },
+                        label = { Text("Head Name (English)") },
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = newDedNameTa,
                         onValueChange = { newDedNameTa = it },
-                        label = { Text("பிடித்தம் பெயர் (தமிழ்)", fontFamily = TamilFontFamily) },
+                        label = { Text("தலைப்பு பெயர் (தமிழ்)", fontFamily = TamilFontFamily) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     MoneyInputField(
@@ -614,6 +716,22 @@ fun UnionAccountScreen(
                         value = newDedAmount,
                         onValueChange = { newDedAmount = it }
                     )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Checkbox(
+                            checked = newDedIsAddition,
+                            onCheckedChange = { newDedIsAddition = it }
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = if (isEn) "Is Add Amount (+ Added to Net)" else "கூடுதல் சேர்த்த தொகை (+ நிகர தொகையுடன் கூட்டப்படும்)",
+                            fontSize = 12.sp,
+                            fontFamily = if (isEn) null else TamilFontFamily
+                        )
+                    }
                 }
             },
             confirmButton = {

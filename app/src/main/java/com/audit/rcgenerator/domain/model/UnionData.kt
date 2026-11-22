@@ -42,14 +42,17 @@ data class UnionAccountData(
     // Section B: Previous Year Receivables
     val prevGross: String = "0.00",
     val prevDeductions: List<UnionDeductionItem> = emptyList(),
+    val prevAddAmount: String = "0.00",
 
     // Section C: Current Year Receivables
     val currGross: String = "0.00", // Gross Union sales generated
     val currDeductions: List<UnionDeductionItem> = emptyList(),
+    val currAddAmount: String = "0.00",
 
     // Section D: Closing Pending Dues (Carry Forward)
     val closingGrossDue: String = "0.00",
     val closingDeductions: List<UnionDeductionItem> = emptyList(),
+    val closingAddAmount: String = "0.00",
 
     // Final Bank Reconciliation
     val actualBankReceived: String = "0.00",
@@ -64,15 +67,27 @@ data class UnionAccountData(
         return if (g.compareTo(BigDecimal.ZERO) != 0) g else MoneyUtils.of(openingReceivable)
     }
 
-    fun sumPrevDeductionsBD(): BigDecimal {
-        var total = BigDecimal.ZERO
+    fun prevAddAmountBD(): BigDecimal {
+        var total = MoneyUtils.of(prevAddAmount)
         for (item in prevDeductions) {
-            total = total.add(item.amountBD())
+            if (item.isAddition) {
+                total = total.add(item.amountBD())
+            }
         }
         return total.setScale(2)
     }
 
-    fun prevNetBD(): BigDecimal = prevGrossBD().subtract(sumPrevDeductionsBD()).setScale(2)
+    fun sumPrevDeductionsBD(): BigDecimal {
+        var total = BigDecimal.ZERO
+        for (item in prevDeductions) {
+            if (!item.isAddition) {
+                total = total.add(item.amountBD())
+            }
+        }
+        return total.setScale(2)
+    }
+
+    fun prevNetBD(): BigDecimal = prevGrossBD().subtract(sumPrevDeductionsBD()).add(prevAddAmountBD()).setScale(2)
 
     fun currGrossBD(fallbackGross: BigDecimal = BigDecimal.ZERO): BigDecimal {
         val entered = MoneyUtils.of(currGross)
@@ -83,30 +98,54 @@ data class UnionAccountData(
         return if (currDeductions.isNotEmpty()) currDeductions else deductions
     }
 
+    fun currAddAmountBD(): BigDecimal {
+        var total = MoneyUtils.of(currAddAmount)
+        for (item in activeCurrDeductions()) {
+            if (item.isAddition) {
+                total = total.add(item.amountBD())
+            }
+        }
+        return total.setScale(2)
+    }
+
     fun sumCurrDeductionsBD(): BigDecimal {
         var total = BigDecimal.ZERO
         for (item in activeCurrDeductions()) {
-            total = total.add(item.amountBD())
+            if (!item.isAddition) {
+                total = total.add(item.amountBD())
+            }
         }
         return total.setScale(2)
     }
 
     fun currNetBD(fallbackGross: BigDecimal = BigDecimal.ZERO): BigDecimal {
-        return currGrossBD(fallbackGross).subtract(sumCurrDeductionsBD()).setScale(2)
+        return currGrossBD(fallbackGross).subtract(sumCurrDeductionsBD()).add(currAddAmountBD()).setScale(2)
     }
 
     fun closingGrossDueBD(): BigDecimal = MoneyUtils.of(closingGrossDue)
 
+    fun closingAddAmountBD(): BigDecimal {
+        var total = MoneyUtils.of(closingAddAmount)
+        for (item in closingDeductions) {
+            if (item.isAddition) {
+                total = total.add(item.amountBD())
+            }
+        }
+        return total.setScale(2)
+    }
+
     fun sumClosingDeductionsBD(): BigDecimal {
         var total = BigDecimal.ZERO
         for (item in closingDeductions) {
-            total = total.add(item.amountBD())
+            if (!item.isAddition) {
+                total = total.add(item.amountBD())
+            }
         }
         return total.setScale(2)
     }
 
     fun closingNetReceivableBD(): BigDecimal {
-        return closingGrossDueBD().subtract(sumClosingDeductionsBD()).setScale(2)
+        return closingGrossDueBD().subtract(sumClosingDeductionsBD()).add(closingAddAmountBD()).setScale(2)
     }
 
     fun expectedBankReceiptBD(fallbackGross: BigDecimal = BigDecimal.ZERO): BigDecimal {
