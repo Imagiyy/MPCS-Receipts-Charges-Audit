@@ -232,7 +232,7 @@ fun ScheduleCard(
 
                                 HorizontalDivider(color = Color(0xFFEEEEEE))
 
-                                // 2x2 Grid of Balances
+                                // Grid of Balances with Total
                                 Row(modifier = Modifier.fillMaxWidth()) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(if (isEn) "Opening Bal" else "தொடக்க இருப்பு", fontSize = 9.5.sp, color = Color.Gray, fontFamily = if (isEn) null else TamilFontFamily)
@@ -242,15 +242,19 @@ fun ScheduleCard(
                                         Text(if (isEn) "Additions (+)" else "அதிகரிப்பு (+)", fontSize = 9.5.sp, color = Color.Gray, fontFamily = if (isEn) null else TamilFontFamily)
                                         Text("₹ ${row.additions}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                                     }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(if (isEn) "Total (=)" else "மொத்தம் (=)", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.DarkGray, fontFamily = if (isEn) null else TamilFontFamily)
+                                        Text("₹ ${row.total()}", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
 
                                 Row(modifier = Modifier.fillMaxWidth()) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(if (isEn) "Collections / Paid (−)" else "வசூல் / குறைவு (−)", fontSize = 9.5.sp, color = Color.Gray, fontFamily = if (isEn) null else TamilFontFamily)
+                                        Text(if (isEn) "Paid/Collected (−)" else "வழங்கியது / வசூல் (−)", fontSize = 9.5.sp, color = Color.Gray, fontFamily = if (isEn) null else TamilFontFamily)
                                         Text("₹ ${row.deductions}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(if (isEn) "Closing Bal" else "இறுதி இருப்பு", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontFamily = if (isEn) null else TamilFontFamily)
+                                        Text(if (isEn) "Due for Next Yr" else "நிலுவை இருப்பு", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontFamily = if (isEn) null else TamilFontFamily)
                                         Text("₹ ${row.closingBalance}", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = BalanceGreen)
                                     }
                                 }
@@ -299,12 +303,13 @@ fun ScheduleCard(
                 }
             } else {
                 // ================= FULL SCHEDULE TABLE WITH HORIZONTAL SCROLL =================
-                val headWidth = 180.dp
-                val openWidth = 110.dp
-                val addWidth = 110.dp
-                val dedWidth = 110.dp
-                val closeWidth = 115.dp
-                val totalTableWidth = headWidth + openWidth + addWidth + dedWidth + closeWidth // 625.dp
+                val headWidth = 170.dp
+                val openWidth = 100.dp
+                val addWidth = 100.dp
+                val totWidth = 100.dp
+                val dedWidth = 100.dp
+                val closeWidth = 110.dp
+                val totalTableWidth = headWidth + openWidth + addWidth + totWidth + dedWidth + closeWidth // 680.dp
 
                 Text(
                     text = if (isEn) "↔ Swipe horizontally to view all columns" else "↔ முழு அட்டவணையை காண பக்கவாட்டில் நகர்த்தவும்",
@@ -332,9 +337,10 @@ fun ScheduleCard(
                         ) {
                             Text(if (isEn) "Account Head" else "கணக்கு தலைப்பு", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(headWidth), fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             Text(if (isEn) "Opening (₹)" else "தொடக்க இருப்பு (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(openWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                            Text(if (isEn) "Additions (₹)" else "அதிகரிப்பு (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(addWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                            Text(if (isEn) "Collections (₹)" else "வசூல் / குறைவு (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(dedWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                            Text(if (isEn) "Closing (₹)" else "இறுதி இருப்பு (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(closeWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Text(if (isEn) "Additions (₹)" else "வரவு/அதிகரிப்பு (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(addWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Text(if (isEn) "Total (₹)" else "கூடுதல் (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(totWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Text(if (isEn) "Paid/Col (₹)" else "வழங்கல்/வசூல் (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(dedWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Text(if (isEn) "Due/Close (₹)" else "நிலுவை/இறுதி (₹)", fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(closeWidth), textAlign = TextAlign.End, fontFamily = if (isEn) null else TamilFontFamily, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
 
                         HorizontalDivider()
@@ -352,6 +358,7 @@ fun ScheduleCard(
                                 }
                                 Text(row.openingBalance, fontSize = 10.5.sp, modifier = Modifier.width(openWidth), textAlign = TextAlign.End)
                                 Text(row.additions, fontSize = 10.5.sp, modifier = Modifier.width(addWidth), textAlign = TextAlign.End)
+                                Text(row.total(), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(totWidth), textAlign = TextAlign.End)
                                 Text(row.deductions, fontSize = 10.5.sp, modifier = Modifier.width(dedWidth), textAlign = TextAlign.End)
                                 Text(row.closingBalance, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(closeWidth), textAlign = TextAlign.End, color = BalanceGreen)
                             }
@@ -369,6 +376,7 @@ fun ScheduleCard(
                             Text(if (isEn) "Total:" else "மொத்தம்:", fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(headWidth), fontFamily = if (isEn) null else TamilFontFamily)
                             Text(schedule.totalOpening, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(openWidth), textAlign = TextAlign.End)
                             Text(schedule.totalAdditions, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(addWidth), textAlign = TextAlign.End)
+                            Text(schedule.totalSum(), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(totWidth), textAlign = TextAlign.End)
                             Text(schedule.totalDeductions, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(dedWidth), textAlign = TextAlign.End)
                             Text(schedule.totalClosing, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(closeWidth), textAlign = TextAlign.End)
                         }

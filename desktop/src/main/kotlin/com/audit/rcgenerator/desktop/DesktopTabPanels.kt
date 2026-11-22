@@ -876,15 +876,15 @@ object DesktopTabPanels {
         val tabbed = JTabbedPane()
 
         fun makeRollForwardTable(title: String, sched: ScheduleReport): JComponent {
-            val cols = arrayOf("Head Name (கணக்கு தலைப்பு)", "Opening (₹)", "Additions (₹)", "Collections/Paid (₹)", "Closing (₹)")
+            val cols = arrayOf("Head Name (கணக்கு தலைப்பு)", "Opening (₹)", "Received/Additions (₹)", "Total (₹)", "Paid/Collections (₹)", "Due for Next Year (₹)")
             val model = DefaultTableModel(cols, 0)
             for (r in sched.rows) {
-                model.addRow(arrayOf(r.name(lang), r.openingBalance, r.additions, r.deductions, r.closingBalance))
+                model.addRow(arrayOf(r.name(lang), r.openingBalance, r.additions, r.total(), r.deductions, r.closingBalance))
             }
-            model.addRow(arrayOf("TOTAL " + sched.title(lang), sched.totalOpening, sched.totalAdditions, sched.totalDeductions, sched.totalClosing))
+            model.addRow(arrayOf("TOTAL " + sched.title(lang), sched.totalOpening, sched.totalAdditions, sched.totalSum(), sched.totalDeductions, sched.totalClosing))
             val t = JTable(model)
             val rightRenderer = DefaultTableCellRenderer().apply { horizontalAlignment = JLabel.RIGHT }
-            for (i in 1..4) t.columnModel.getColumn(i).cellRenderer = rightRenderer
+            for (i in 1..5) t.columnModel.getColumn(i).cellRenderer = rightRenderer
             return JScrollPane(t)
         }
 

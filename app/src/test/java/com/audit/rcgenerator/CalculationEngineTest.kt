@@ -40,36 +40,36 @@ class CalculationEngineTest {
 
         val stmt = result.statement
 
-        // 1. Receipts Total (includes Bank Debit / With Drawn Investments: 450,350.00)
-        assertEquals("36,830,678.40", stmt.totalReceiptsCurrent, "Receipts total must include With Drawn Investments")
+        // 1. Receipts Total (Cash and Bank separated from R&C lines)
+        assertEquals("36,379,328.40", stmt.totalReceiptsCurrent, "Receipts total excludes bank passbook movements")
 
         // 2. Opening Balance
         assertEquals("5,388.00", stmt.openingBalanceCurrent, "Opening balance must match: 5,388.00")
 
         // 3. Grand Total Receipts
-        assertEquals("36,836,066.40", stmt.grandTotalReceiptsCurrent, "Grand total receipts must match: 36,836,066.40")
+        assertEquals("36,384,716.40", stmt.grandTotalReceiptsCurrent, "Grand total receipts must match: 36,384,716.40")
 
-        // 4. Payments Total (includes Bank Credit / Investments Made in Bank: 35,821,000.00)
-        assertEquals("72,204,626.40", stmt.totalPaymentsCurrent, "Payments total must include Investments Made in Bank")
+        // 4. Payments Total (Cash and Bank separated from R&C lines)
+        assertEquals("36,383,276.40", stmt.totalPaymentsCurrent, "Payments total excludes bank passbook movements")
 
-        // 5. Closing Balance
-        assertEquals("-35,368,560.00", stmt.closingBalanceCurrent)
+        // 5. Closing Balance (Positive realistic operational closing balance: 36,384,716.40 - 36,383,276.40 = 1,440.00)
+        assertEquals("1,440.00", stmt.closingBalanceCurrent)
 
         // 6. Grand Total Payments
-        assertEquals("36,836,066.40", stmt.grandTotalPaymentsCurrent, "Grand total payments must equal Grand total receipts")
+        assertEquals("36,384,716.40", stmt.grandTotalPaymentsCurrent, "Grand total payments must equal Grand total receipts")
 
         // 7. Balance Equilibrium
         assertTrue(stmt.isBalanced, "R&C must be perfectly balanced")
         assertEquals("0.00", stmt.balanceDifference, "Balance difference must be 0.00")
 
-        // Bank entries in R&C
+        // Bank entries in R&C are separated (0.00 when not manual capital investment lines)
         val withdrawnInv = stmt.receiptsLines.find { it.sNo == "6" }
         assertEquals("With Drawn Investments", withdrawnInv?.particularsEn)
-        assertEquals("450,350.00", withdrawnInv?.currentYearAmount)
+        assertEquals("0.00", withdrawnInv?.currentYearAmount)
 
         val invInBank = stmt.paymentsLines.find { it.sNo == "7" }
         assertEquals("Investments Made in Bank", invInBank?.particularsEn)
-        assertEquals("35,821,000.00", invInBank?.currentYearAmount)
+        assertEquals("0.00", invInBank?.currentYearAmount)
 
         // 8. Previous Year comparative column
         assertEquals("36,621,949.87", stmt.totalReceiptsPrevious, "Previous year receipts must match: 36,621,949.87")
@@ -500,5 +500,155 @@ class CalculationEngineTest {
         val creditorRow = result.creditorsSchedule.rows.find { it.headId == "SPECIAL_01" }
         assertNotNull(creditorRow, "Custom head with multi-effect must reflect in Schedule 6")
         assertEquals("14,000.00", creditorRow?.deductions)
+    }
+
+    @Test
+    fun testUserExactUnionDeductionsAndSundryCreditorsDebtorsRules() {
+        val engine = CalculationEngine()
+
+        // User's exact prompt specification:
+        // Previous year Gross - 10,000
+        // Deduction - TDS - 500
+        // So Net amount 9,500
+        val prevGross = "10000.00"
+        val prevDeds = listOf(
+            UnionDeductionItem("UD_TDS", "TDS", "வருமான வரி பிடித்தம்", "500.00")
+        )
+
+        // Current Year Union Sales 1,20,000.
+        // Deductions -
+        // TDs - 400
+        // Cattle feed - 6000
+        // By product - 2000
+        // MPCS incentive - 1000
+        // Mineral Mixture - 500
+        // Seman - 100
+        // So net amount 110000
+        val currGross = "120000.00"
+        val currDeds = listOf(
+            UnionDeductionItem("UD1", "TDS", "டி.டி.எஸ்", "400.00"),
+            UnionDeductionItem("UD2", "Cattle Feed", "மாட்டுத் தீவனம்", "6000.00"),
+            UnionDeductionItem("UD3", "By Products", "உப பொருட்கள்", "2000.00"),
+            UnionDeductionItem("UD4", "MPCS Incentive", "ஊக்கத்தொகை", "1000.00"),
+            UnionDeductionItem("UD5", "Mineral Mixture", "தாது உப்பு கலவை", "500.00"),
+            UnionDeductionItem("UD6", "Semen", "விந்து குச்சி", "100.00")
+        )
+
+        // Current year due - next year receivables
+        // Due - 8000
+        // Deductions
+        // TDS - 250
+        // Cattle feed 1000
+        // Net amount 6750.
+        val closingGrossDue = "8000.00"
+        val closingDeds = listOf(
+            UnionDeductionItem("CL1", "TDS", "டி.டி.எஸ்", "250.00"),
+            UnionDeductionItem("CL2", "Cattle Feed", "மாட்டுத் தீவனம்", "1000.00")
+        )
+
+        val unionData = UnionAccountData(
+            prevGross = prevGross,
+            prevDeductions = prevDeds,
+            currGross = currGross,
+            currDeductions = currDeds,
+            closingGrossDue = closingGrossDue,
+            closingDeductions = closingDeds,
+            actualBankReceived = "112750.00"
+        )
+
+        val result = engine.calculate(
+            profile = SampleData.getTPD728Profile(),
+            milkData = MilkData(),
+            dayBookCredit = DayBookCreditPart(),
+            dayBookDebit = DayBookDebitPart(),
+            unionData = unionData,
+            bankData = BankAccountData(),
+            manualLines = emptyList(),
+            previousYearData = PreviousYearData(),
+            debtorOpeningHeads = emptyList(),
+            creditorOpeningHeads = emptyList()
+        )
+
+        // 1. Verify Sundry Creditors (Schedule 6) matches user's exact table:
+        // Sl No| Particulars|opening balance|received in current year|Total|paid in current Year| Due for next year
+        // 1|TDS|500|400|900|650|250
+        // 2|Cattle Feed|0|6000|6000|5000|1000
+        // 3|By Products|0|2000|2000|2000|0
+        // 4|MPCS Incentive|0|1000|1000|1000|0
+        // 5|Mineral Mixture|0|500|500|500|0
+        // 6|Semen|0|100|100|100|0
+        val credRows = result.creditorsSchedule.rows
+
+        val tdsCred = credRows.find { it.nameEn.contains("TDS", ignoreCase = true) }
+        assertNotNull(tdsCred, "TDS must be in Creditors schedule")
+        assertEquals("500.00", tdsCred?.openingBalance)
+        assertEquals("400.00", tdsCred?.additions)
+        assertEquals("900.00", tdsCred?.total())
+        assertEquals("650.00", tdsCred?.deductions)
+        assertEquals("250.00", tdsCred?.closingBalance)
+
+        val feedCred = credRows.find { it.nameEn.contains("Feed", ignoreCase = true) }
+        assertNotNull(feedCred, "Cattle Feed must be in Creditors schedule")
+        assertEquals("0.00", feedCred?.openingBalance)
+        assertEquals("6,000.00", feedCred?.additions)
+        assertEquals("6,000.00", feedCred?.total())
+        assertEquals("5,000.00", feedCred?.deductions)
+        assertEquals("1,000.00", feedCred?.closingBalance)
+
+        val byProdCred = credRows.find { it.nameEn.contains("Product", ignoreCase = true) }
+        assertNotNull(byProdCred, "By Products must be in Creditors schedule")
+        assertEquals("0.00", byProdCred?.openingBalance)
+        assertEquals("2,000.00", byProdCred?.additions)
+        assertEquals("2,000.00", byProdCred?.total())
+        assertEquals("2,000.00", byProdCred?.deductions)
+        assertEquals("0.00", byProdCred?.closingBalance)
+
+        val incCred = credRows.find { it.nameEn.contains("Incentive", ignoreCase = true) }
+        assertNotNull(incCred, "MPCS Incentive must be in Creditors schedule")
+        assertEquals("0.00", incCred?.openingBalance)
+        assertEquals("1,000.00", incCred?.additions)
+        assertEquals("1,000.00", incCred?.total())
+        assertEquals("1,000.00", incCred?.deductions)
+        assertEquals("0.00", incCred?.closingBalance)
+
+        val minCred = credRows.find { it.nameEn.contains("Mineral", ignoreCase = true) }
+        assertNotNull(minCred, "Mineral Mixture must be in Creditors schedule")
+        assertEquals("0.00", minCred?.openingBalance)
+        assertEquals("500.00", minCred?.additions)
+        assertEquals("500.00", minCred?.total())
+        assertEquals("500.00", minCred?.deductions)
+        assertEquals("0.00", minCred?.closingBalance)
+
+        val semenCred = credRows.find { it.nameEn.contains("Semen", ignoreCase = true) }
+        assertNotNull(semenCred, "Semen must be in Creditors schedule")
+        assertEquals("0.00", semenCred?.openingBalance)
+        assertEquals("100.00", semenCred?.additions)
+        assertEquals("100.00", semenCred?.total())
+        assertEquals("100.00", semenCred?.deductions)
+        assertEquals("0.00", semenCred?.closingBalance)
+
+        // 2. Verify Sundry Debtors (Schedule 5) Part 1: Union Milk Sales Account
+        // 1|Union Milk sales Account|10000|120000|130000|122000|8000
+        val debRows = result.debtorsSchedule.rows
+        val unionSalesDebtor = debRows.find { it.headId == "UNION_MILK_SALES" }
+        assertNotNull(unionSalesDebtor, "Union Milk Sales Account must be in Sundry Debtors")
+        assertEquals("10,000.00", unionSalesDebtor?.openingBalance)
+        assertEquals("120,000.00", unionSalesDebtor?.additions)
+        assertEquals("130,000.00", unionSalesDebtor?.total())
+        assertEquals("122,000.00", unionSalesDebtor?.deductions)
+        assertEquals("8,000.00", unionSalesDebtor?.closingBalance)
+
+        // 3. Verify Sundry Debtors Part 2: Trading Commodities purchases/additions
+        val feedDebtor = debRows.find { it.nameEn.contains("Feed", ignoreCase = true) }
+        assertNotNull(feedDebtor, "Cattle Feed must be in Debtors schedule")
+        assertEquals("6,000.00", feedDebtor?.additions)
+
+        val minDebtor = debRows.find { it.nameEn.contains("Mineral", ignoreCase = true) }
+        assertNotNull(minDebtor, "Mineral Mixture must be in Debtors schedule")
+        assertEquals("500.00", minDebtor?.additions)
+
+        val semenDebtor = debRows.find { it.nameEn.contains("Semen", ignoreCase = true) }
+        assertNotNull(semenDebtor, "Semen must be in Debtors schedule")
+        assertEquals("100.00", semenDebtor?.additions)
     }
 }

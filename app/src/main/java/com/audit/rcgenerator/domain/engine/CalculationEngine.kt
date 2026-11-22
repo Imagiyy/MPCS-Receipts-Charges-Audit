@@ -223,15 +223,14 @@ class CalculationEngine {
         }
 
         // --- 3. Receipts Side Lines ---
-        // Line 1: Miscellaneous Income = Paisa varavu + other direct incomes + Bank misc income (interest)
-        // (Payment return removed: per requirement 10, payment return is a creditor liability to be repaid, not misc income)
+        // Line 1: Miscellaneous Income = Paisa varavu + other direct incomes
+        // (Cash and Bank separated from R&C calculation: bank interest is tracked in Bank reconciliation)
         var otherDirectIncomesSum = BigDecimal.ZERO
         for (item in dayBookCredit.otherDirectIncomes) {
             otherDirectIncomesSum = otherDirectIncomesSum.add(item.amountBD())
         }
         val line1MiscIncome = MoneyUtils.of(dayBookCredit.paisaVaravu)
             .add(otherDirectIncomesSum)
-            .add(bankData.bankInterestMiscIncomeBD())
 
         // Line 2: Milk Sales
         val line2aUnionMilk = currGross
@@ -265,12 +264,15 @@ class CalculationEngine {
 
         // Other manual receipts
         var otherManualReceipts = BigDecimal.ZERO
-        for (line in manualLines.filter { it.isReceipt && it.rcGroup != "CAPITAL_RETURNED" }) {
+        for (line in manualLines.filter { it.isReceipt && it.rcGroup != "CAPITAL_RETURNED" && it.rcGroup != "WITHDRAWN_INVESTMENT" }) {
             otherManualReceipts = otherManualReceipts.add(line.amountBD())
         }
 
-        // Line 6: With Drawn Investments (Bank Debit) - திரும்ப பெற்ற முதலீடுகள்
-        val line6WithdrawnInvestments = bankData.totalBankDebitsBD()
+        // Line 6: With Drawn Investments (Manual investments withdrawn only - Cash/Bank separated)
+        var line6WithdrawnInvestments = BigDecimal.ZERO
+        for (line in manualLines.filter { it.isReceipt && it.rcGroup == "WITHDRAWN_INVESTMENT" }) {
+            line6WithdrawnInvestments = line6WithdrawnInvestments.add(line.amountBD())
+        }
 
         val totalReceiptsCurrent = line1MiscIncome
             .add(line2aUnionMilk)
@@ -286,30 +288,48 @@ class CalculationEngine {
             .add(line6WithdrawnInvestments)
             .setScale(2, RoundingMode.HALF_UP)
 
-        // Opening Balance: Total opening balance of Bank + Cash.
-        // Automatically brings forward Previous Year Closing Balance if bank/cash opening was not manually split.
-        val bankCashOpening = bankData.totalOpeningBalanceBD()
-        val openingBalanceCurrent = if (bankCashOpening.compareTo(BigDecimal.ZERO) > 0) {
-            bankCashOpening
-        } else {
-            previousYearData.closingBalanceBD()
-        }
+        // Opening Balance: Society's opening balance from Previous Year Closing Balance
+        val openingBalanceCurrent = previousYearData.closingBalanceBD()
         val grandTotalReceiptsCurrent = totalReceiptsCurrent.add(openingBalanceCurrent).setScale(2, RoundingMode.HALF_UP)
 
         // --- 4. Payments Side Lines ---
-        // Line 1: Trade Expenses = Day book 2a trade expenses + Bank commission
+        // Line 1: Trade Expenses = Day book 2a trade expenses (Cash/Bank separated: bank commission tracked in Bank reconciliation)
         var dayBookTradeExpensesSum = BigDecimal.ZERO
         for (item in dayBookDebit.tradeExpenses) {
             dayBookTradeExpensesSum = dayBookTradeExpensesSum.add(item.amountBD())
         }
-        val line1TradeExpenses = dayBookTradeExpensesSum.add(bankData.bankCommissionExpensesBD())
+        val line1TradeExpenses = dayBookTradeExpensesSum
 
-        // Line 2: Establishment Expenses = Day book 2a E&C expenses
+        // Calculate Anna Fund portions: 1/11 to E&C expenses, 10/11 to Sundry Debtors
+        var annaFundTotal = BigDecimal.ZERO
+        for (ded in unionData.activeCurrDeductions()) {
+            val key = normalizeHeadKey(ded.nameEn, ded.nameTa)
+            if (key == "anna_fund") {
+                annaFundTotal = annaFundTotal.add(ded.amountBD())
+            }
+        }
+        val annaFundEcPortion = if (annaFundTotal.compareTo(BigDecimal.ZERO) > 0) {
+            annaFundTotal.multiply(BigDecimal.ONE).divide(BigDecimal(11), 2, RoundingMode.HALF_UP)
+        } else BigDecimal.ZERO
+        val annaFundDebtorAddition = annaFundTotal.subtract(annaFundEcPortion)
+
+        // Direct expense deductions from Union account (MPCS incentive, etc.)
+        var unionExpenseDeductions = BigDecimal.ZERO
+        for (ded in unionData.activeCurrDeductions()) {
+            val key = normalizeHeadKey(ded.nameEn, ded.nameTa)
+            if (!ded.isAddition && key == "mpcs_incentive") {
+                unionExpenseDeductions = unionExpenseDeductions.add(ded.amountBD())
+            }
+        }
+
+        // Line 2: Establishment Expenses = Day book 2a E&C expenses + Anna Fund (1/11) + Union expense deductions
         var dayBookEcExpensesSum = BigDecimal.ZERO
         for (item in dayBookDebit.ecExpenses) {
             dayBookEcExpensesSum = dayBookEcExpensesSum.add(item.amountBD())
         }
         val line2EcExpenses = dayBookEcExpensesSum
+            .add(annaFundEcPortion)
+            .add(unionExpenseDeductions)
 
         // Separate Audit Fee line
         val lineAuditFees = MoneyUtils.of(dayBookDebit.auditFees)
@@ -361,8 +381,11 @@ class CalculationEngine {
             otherManualPayments = otherManualPayments.add(line.amountBD())
         }
 
-        // Line 7: Investments Made in Bank (Bank Credit) - செய்யப்பட்ட முதலீடுகள்
-        val line7InvestmentsInBank = bankData.totalBankCreditsBD()
+        // Line 7: Investments Made in Bank (Manual capital investments only - Cash/Bank separated)
+        var line7InvestmentsInBank = BigDecimal.ZERO
+        for (line in manualLines.filter { !it.isReceipt && it.rcGroup == "INVESTMENT" }) {
+            line7InvestmentsInBank = line7InvestmentsInBank.add(line.amountBD())
+        }
 
         val totalPaymentsCurrent = line1TradeExpenses
             .add(line2EcExpenses)
@@ -442,60 +465,163 @@ class CalculationEngine {
         )
 
         // --- 6. Sundry Debtors Roll-Forward Schedule (Schedule 5) ---
+        // Per User Rules: Union sales and Deductions are divided into 4 parts:
+        // Part 1: Union Milk Sales Account (Gross Opening -> Gross Sales -> Paid -> Gross Due)
+        // Part 2: Trading commodity deductions (Cattle feed, Mineral mix, Semen, By-products, Vetfen, NLM, TDS)
+        // Part 3: Direct expenses (MPCS Incentive, etc.) posted directly to E&C / Trade expenses
+        // Part 4: Anna Fund (1/11 to E&C expenses, 10/11 to Sundry Debtors)
         val debtorRows = mutableListOf<LedgerRollForwardRow>()
         var totDebtorOpen = BigDecimal.ZERO
         var totDebtorAdd = BigDecimal.ZERO
         var totDebtorDed = BigDecimal.ZERO
         var totDebtorClose = BigDecimal.ZERO
 
-        // Union Receivable row
-        val unionDebtorRow = LedgerRollForwardRow(
-            headId = "UNION_RECEIVABLE",
-            nameEn = "Union Receivable",
-            nameTa = "ஒன்றியத்திடம் வரவேண்டியது",
-            openingBalance = MoneyUtils.format(prevNet),
-            additions = MoneyUtils.format(currNet),
-            deductions = MoneyUtils.format(actualBankReceived),
-            closingBalance = MoneyUtils.format(closingNet),
+        val processedDebtorKeys = mutableSetOf<String>()
+
+        // Part 1: Union Milk Sales Account
+        val unionGrossOpen = unionData.prevGrossBD()
+        val unionGrossCurr = unionData.currGrossBD()
+        val unionGrossDue = unionData.closingGrossDueBD()
+        val unionGrossTotal = unionGrossOpen.add(unionGrossCurr).setScale(2, RoundingMode.HALF_UP)
+        val unionGrossPaid = unionGrossTotal.subtract(unionGrossDue).setScale(2, RoundingMode.HALF_UP)
+
+        val unionMilkSalesRow = LedgerRollForwardRow(
+            headId = "UNION_MILK_SALES",
+            nameEn = "Union Milk Sales Account",
+            nameTa = "ஒன்றிய பால் விற்பனை கணக்கு",
+            openingBalance = MoneyUtils.format(unionGrossOpen),
+            additions = MoneyUtils.format(unionGrossCurr),
+            deductions = MoneyUtils.format(unionGrossPaid),
+            closingBalance = MoneyUtils.format(unionGrossDue),
             isDebtor = true
         )
-        debtorRows.add(unionDebtorRow)
-        totDebtorOpen = totDebtorOpen.add(prevNet)
-        totDebtorAdd = totDebtorAdd.add(currNet)
-        totDebtorDed = totDebtorDed.add(actualBankReceived)
-        totDebtorClose = totDebtorClose.add(closingNet)
+        debtorRows.add(unionMilkSalesRow)
+        totDebtorOpen = totDebtorOpen.add(unionGrossOpen)
+        totDebtorAdd = totDebtorAdd.add(unionGrossCurr)
+        totDebtorDed = totDebtorDed.add(unionGrossPaid)
+        totDebtorClose = totDebtorClose.add(unionGrossDue)
+        processedDebtorKeys.add("union_milk_sales")
 
-        val processedDebtorUnionDeds = mutableSetOf<String>()
-        // 1. Process all debtorOpeningHeads
+        // Part 4: Anna Fund (10/11 to Sundry Debtors)
+        for (ded in unionData.currDeductions) {
+            val key = normalizeHeadKey(ded.nameEn, ded.nameTa)
+            if (key == "anna_fund") {
+                val dedAmt = ded.amountBD()
+                val debtorPart = dedAmt.multiply(BigDecimal.TEN).divide(BigDecimal(11), 2, RoundingMode.HALF_UP)
+                var annaOpen = BigDecimal.ZERO
+                for (oh in debtorOpeningHeads) {
+                    if (normalizeHeadKey(oh.nameEn, oh.nameTa) == "anna_fund" || oh.code == ded.id) {
+                        annaOpen = annaOpen.add(oh.amountBD())
+                    }
+                }
+                var annaCol = BigDecimal.ZERO
+                for (r in dayBookCredit.debtorReceipts) {
+                    if (normalizeHeadKey(r.nameEn, r.nameTa) == "anna_fund" || r.code == ded.id) {
+                        annaCol = annaCol.add(r.amountBD())
+                    }
+                }
+                val annaClose = annaOpen.add(debtorPart).subtract(annaCol).setScale(2, RoundingMode.HALF_UP)
+                debtorRows.add(
+                    LedgerRollForwardRow(
+                        headId = "UNION_DED_${ded.id}",
+                        nameEn = ded.nameEn,
+                        nameTa = ded.nameTa,
+                        openingBalance = MoneyUtils.format(annaOpen),
+                        additions = MoneyUtils.format(debtorPart),
+                        deductions = MoneyUtils.format(annaCol),
+                        closingBalance = MoneyUtils.format(annaClose),
+                        isDebtor = true
+                    )
+                )
+                totDebtorOpen = totDebtorOpen.add(annaOpen)
+                totDebtorAdd = totDebtorAdd.add(debtorPart)
+                totDebtorDed = totDebtorDed.add(annaCol)
+                totDebtorClose = totDebtorClose.add(annaClose)
+                processedDebtorKeys.add("anna_fund")
+                processedDebtorKeys.add(ded.id)
+            }
+        }
+
+        // Part 2: Trading Commodity Deductions & Recoveries (Cattle Feed, Mineral Mix, Semen, By-products, Vetfen, NLM, TDS, etc.)
+        for (ded in unionData.currDeductions) {
+            val key = normalizeHeadKey(ded.nameEn, ded.nameTa)
+            // Skip Part 3 expenses (MPCS incentive, flag day) and Part 4 Anna fund
+            if (key == "anna_fund" || key == "mpcs_incentive" || key == "flag_day") {
+                continue
+            }
+            if (processedDebtorKeys.contains(key) || processedDebtorKeys.contains(ded.id)) continue
+
+            val dedAmt = ded.amountBD()
+
+            // Retrieve opening balance from previous year due (debtorOpeningHeads)
+            var openAmt = BigDecimal.ZERO
+            for (oh in debtorOpeningHeads) {
+                if (normalizeHeadKey(oh.nameEn, oh.nameTa) == key || oh.code == ded.id) {
+                    openAmt = openAmt.add(oh.amountBD())
+                }
+            }
+
+            // Current year purchase / additions = dedAmt + any daybook debit debtorPayments
+            var addAmt = dedAmt
+            for (p in dayBookDebit.debtorPayments) {
+                if (normalizeHeadKey(p.nameEn, p.nameTa) == key || p.code == ded.id) {
+                    addAmt = addAmt.add(p.amountBD())
+                }
+            }
+
+            // Retrieve collections from Credit side of Cash section part 1 (Day Book Credit)
+            var colAmt = BigDecimal.ZERO
+            for (r in dayBookCredit.debtorReceipts) {
+                if (normalizeHeadKey(r.nameEn, r.nameTa) == key || r.code == ded.id) {
+                    colAmt = colAmt.add(r.amountBD())
+                }
+            }
+
+            val totalAmt = openAmt.add(addAmt).setScale(2, RoundingMode.HALF_UP)
+            val closeAmt = if (totalAmt >= colAmt) totalAmt.subtract(colAmt).setScale(2, RoundingMode.HALF_UP) else BigDecimal.ZERO
+            val effectiveCol = if (totalAmt >= colAmt) colAmt else totalAmt
+            debtorRows.add(
+                LedgerRollForwardRow(
+                    headId = "UNION_DED_${ded.id}",
+                    nameEn = ded.nameEn,
+                    nameTa = ded.nameTa,
+                    openingBalance = MoneyUtils.format(openAmt),
+                    additions = MoneyUtils.format(addAmt),
+                    deductions = MoneyUtils.format(effectiveCol),
+                    closingBalance = MoneyUtils.format(closeAmt),
+                    isDebtor = true
+                )
+            )
+            totDebtorOpen = totDebtorOpen.add(openAmt)
+            totDebtorAdd = totDebtorAdd.add(addAmt)
+            totDebtorDed = totDebtorDed.add(effectiveCol)
+            totDebtorClose = totDebtorClose.add(closeAmt)
+            processedDebtorKeys.add(key)
+            processedDebtorKeys.add(ded.id)
+        }
+
+        // Other regular Debtor Opening Heads from debtorOpeningHeads not covered above
         for (openHead in debtorOpeningHeads) {
+            val key = normalizeHeadKey(openHead.nameEn, openHead.nameTa)
+            if (processedDebtorKeys.contains(key) || processedDebtorKeys.contains(openHead.code)) continue
+
             val openAmt = openHead.amountBD()
             var addAmt = BigDecimal.ZERO
             for (p in dayBookDebit.debtorPayments) {
-                if (p.code == openHead.code || p.nameEn.equals(openHead.nameEn, ignoreCase = true)) {
+                if (normalizeHeadKey(p.nameEn, p.nameTa) == key || p.code == openHead.code) {
                     addAmt = addAmt.add(p.amountBD())
                 }
             }
             var colAmt = BigDecimal.ZERO
             for (r in dayBookCredit.debtorReceipts) {
-                if (r.code == openHead.code || r.nameEn.equals(openHead.nameEn, ignoreCase = true)) {
+                if (normalizeHeadKey(r.nameEn, r.nameTa) == key || r.code == openHead.code) {
                     colAmt = colAmt.add(r.amountBD())
                 }
             }
 
-            val oName = openHead.nameEn.lowercase()
-            if (oName.contains("tds")) {
-                addAmt = addAmt.add(classDTdsReceivable)
-                processedDebtorUnionDeds.add("tds")
-            } else if (oName.contains("feed") && !oName.contains("sales")) {
-                addAmt = addAmt.add(classAResaleCattleFeed)
-                processedDebtorUnionDeds.add("feed")
-            } else if (oName.contains("product") && !oName.contains("sales")) {
-                addAmt = addAmt.add(classAResaleByProducts)
-                processedDebtorUnionDeds.add("product")
-            }
-
-            val closeAmt = openAmt.add(addAmt).subtract(colAmt).setScale(2, RoundingMode.HALF_UP)
-
+            val totalAmt = openAmt.add(addAmt).setScale(2, RoundingMode.HALF_UP)
+            val closeAmt = if (totalAmt >= colAmt) totalAmt.subtract(colAmt).setScale(2, RoundingMode.HALF_UP) else BigDecimal.ZERO
+            val effectiveCol = if (totalAmt >= colAmt) colAmt else totalAmt
             debtorRows.add(
                 LedgerRollForwardRow(
                     headId = openHead.code,
@@ -503,99 +629,38 @@ class CalculationEngine {
                     nameTa = openHead.nameTa,
                     openingBalance = MoneyUtils.format(openAmt),
                     additions = MoneyUtils.format(addAmt),
-                    deductions = MoneyUtils.format(colAmt),
+                    deductions = MoneyUtils.format(effectiveCol),
                     closingBalance = MoneyUtils.format(closeAmt),
                     isDebtor = true
                 )
             )
-
             totDebtorOpen = totDebtorOpen.add(openAmt)
             totDebtorAdd = totDebtorAdd.add(addAmt)
-            totDebtorDed = totDebtorDed.add(colAmt)
+            totDebtorDed = totDebtorDed.add(effectiveCol)
             totDebtorClose = totDebtorClose.add(closeAmt)
+            processedDebtorKeys.add(key)
+            processedDebtorKeys.add(openHead.code)
         }
 
-        // 2. Member receivable deductions from Union Account Section C:
-        // Anna fund, By Product, TDS Q, Vetfen 600 medicine, NLM Insurance, Ex gratia Kalaignar fund, Cattle feed, Mineral mixture
-        for (ded in unionData.activeCurrDeductions()) {
-            val dedAmt = ded.amountBD()
-            if (dedAmt.compareTo(BigDecimal.ZERO) <= 0) continue
-
-            val dId = ded.id.trim().lowercase()
-            val dEn = ded.nameEn.trim().lowercase()
-            val rule = findPostingRule(ded.id, ded.nameEn, ded.nameTa, postingRules)
-            val isDebtorItem = (rule != null && (rule.affectsSchedule5Debtors || rule.allEffects().contains(BalanceEffect.INCREASES_DEBTOR))) ||
-                dEn.contains("anna") || dEn.contains("product") || dEn.contains("tds") ||
-                dEn.contains("vetfen") || dEn.contains("medicine") || dEn.contains("nlm") ||
-                dEn.contains("insurance") || dEn.contains("gratia") || dEn.contains("kalaignar") ||
-                dEn.contains("feed") || dEn.contains("mineral")
-
-            if (!isDebtorItem) continue
-
-            // Check if already processed in debtorOpeningHeads
-            val alreadyProcessed = (dEn.contains("tds") && processedDebtorUnionDeds.contains("tds")) ||
-                (dEn.contains("feed") && processedDebtorUnionDeds.contains("feed")) ||
-                (dEn.contains("product") && processedDebtorUnionDeds.contains("product")) ||
-                processedDebtorUnionDeds.contains(dId) ||
-                processedDebtorUnionDeds.contains(dEn)
-
-            if (alreadyProcessed) continue
-
-            var addAmt = dedAmt
-            for (p in dayBookDebit.debtorPayments) {
-                if (p.code == ded.id || p.nameEn.equals(ded.nameEn, ignoreCase = true)) {
-                    addAmt = addAmt.add(p.amountBD())
-                }
-            }
-            var colAmt = BigDecimal.ZERO
-            for (r in dayBookCredit.debtorReceipts) {
-                if (r.code == ded.id || r.nameEn.equals(ded.nameEn, ignoreCase = true)) {
-                    colAmt = colAmt.add(r.amountBD())
-                }
-            }
-            val closeAmt = addAmt.subtract(colAmt).setScale(2, RoundingMode.HALF_UP)
-            debtorRows.add(
-                LedgerRollForwardRow(
-                    headId = "UNION_DEBTOR_${ded.id}",
-                    nameEn = "Union: ${ded.nameEn}",
-                    nameTa = "ஒன்றியம்: ${ded.nameTa}",
-                    openingBalance = "0.00",
-                    additions = MoneyUtils.format(addAmt),
-                    deductions = MoneyUtils.format(colAmt),
-                    closingBalance = MoneyUtils.format(closeAmt),
-                    isDebtor = true
-                )
-            )
-            totDebtorAdd = totDebtorAdd.add(addAmt)
-            totDebtorDed = totDebtorDed.add(colAmt)
-            totDebtorClose = totDebtorClose.add(closeAmt)
-            processedDebtorUnionDeds.add(dId)
-            processedDebtorUnionDeds.add(dEn)
-        }
-
-        // 2. Add custom / newly added debtor heads from Day Book Debit or Credit
-        val addedDebtorCustomCodes = mutableSetOf<String>()
+        // Custom debtor disbursements from dayBookDebit
         val customDebtorDisbursements = dayBookDebit.debtorPayments.filter { p ->
-            p.isCustom && debtorOpeningHeads.none { it.code == p.code || it.nameEn.equals(p.nameEn, ignoreCase = true) }
+            p.isCustom && !processedDebtorKeys.contains(normalizeHeadKey(p.nameEn, p.nameTa)) && !processedDebtorKeys.contains(p.code)
         }
-        val customDebtorReceipts = dayBookCredit.debtorReceipts.filter { r ->
-            r.isCustom && debtorOpeningHeads.none { it.code == r.code || it.nameEn.equals(r.nameEn, ignoreCase = true) }
-        }
-
         for (p in customDebtorDisbursements) {
-            val code = p.code.ifBlank { p.nameEn }
-            addedDebtorCustomCodes.add(code)
+            val key = normalizeHeadKey(p.nameEn, p.nameTa)
+            if (processedDebtorKeys.contains(key) || processedDebtorKeys.contains(p.code)) continue
+
             val addAmt = p.amountBD()
             var colAmt = BigDecimal.ZERO
-            for (r in customDebtorReceipts) {
-                if (r.code == code || r.nameEn.equals(p.nameEn, ignoreCase = true)) {
+            for (r in dayBookCredit.debtorReceipts) {
+                if (normalizeHeadKey(r.nameEn, r.nameTa) == key || r.code == p.code) {
                     colAmt = colAmt.add(r.amountBD())
                 }
             }
             val closeAmt = addAmt.subtract(colAmt).setScale(2, RoundingMode.HALF_UP)
             debtorRows.add(
                 LedgerRollForwardRow(
-                    headId = code,
+                    headId = p.code.ifBlank { p.nameEn },
                     nameEn = p.nameEn,
                     nameTa = p.nameTa,
                     openingBalance = "0.00",
@@ -608,33 +673,41 @@ class CalculationEngine {
             totDebtorAdd = totDebtorAdd.add(addAmt)
             totDebtorDed = totDebtorDed.add(colAmt)
             totDebtorClose = totDebtorClose.add(closeAmt)
+            processedDebtorKeys.add(key)
+            processedDebtorKeys.add(p.code)
         }
 
+        // Custom debtor collections from dayBookCredit
+        val customDebtorReceipts = dayBookCredit.debtorReceipts.filter { r ->
+            r.isCustom && !processedDebtorKeys.contains(normalizeHeadKey(r.nameEn, r.nameTa)) && !processedDebtorKeys.contains(r.code)
+        }
         for (r in customDebtorReceipts) {
-            val code = r.code.ifBlank { r.nameEn }
-            if (!addedDebtorCustomCodes.contains(code)) {
-                val colAmt = r.amountBD()
-                val closeAmt = BigDecimal.ZERO.subtract(colAmt).setScale(2, RoundingMode.HALF_UP)
-                debtorRows.add(
-                    LedgerRollForwardRow(
-                        headId = code,
-                        nameEn = r.nameEn,
-                        nameTa = r.nameTa,
-                        openingBalance = "0.00",
-                        additions = "0.00",
-                        deductions = MoneyUtils.format(colAmt),
-                        closingBalance = MoneyUtils.format(closeAmt),
-                        isDebtor = true
-                    )
+            val key = normalizeHeadKey(r.nameEn, r.nameTa)
+            if (processedDebtorKeys.contains(key) || processedDebtorKeys.contains(r.code)) continue
+
+            val colAmt = r.amountBD()
+            val closeAmt = BigDecimal.ZERO.subtract(colAmt).setScale(2, RoundingMode.HALF_UP)
+            debtorRows.add(
+                LedgerRollForwardRow(
+                    headId = r.code.ifBlank { r.nameEn },
+                    nameEn = r.nameEn,
+                    nameTa = r.nameTa,
+                    openingBalance = "0.00",
+                    additions = "0.00",
+                    deductions = MoneyUtils.format(colAmt),
+                    closingBalance = MoneyUtils.format(closeAmt),
+                    isDebtor = true
                 )
-                totDebtorDed = totDebtorDed.add(colAmt)
-                totDebtorClose = totDebtorClose.add(closeAmt)
-            }
+            )
+            totDebtorDed = totDebtorDed.add(colAmt)
+            totDebtorClose = totDebtorClose.add(closeAmt)
+            processedDebtorKeys.add(key)
+            processedDebtorKeys.add(r.code)
         }
 
-        // 4. Any custom heads from other Day Book sections whose PostingRule affects Schedule 5 Debtors
-        val otherCustomDebitHeads = (dayBookDebit.tradeExpenses + dayBookDebit.ecExpenses).filter { it.isCustom }
-        for (p in otherCustomDebitHeads) {
+        // Custom heads from other Day Book sections whose PostingRule affects Schedule 5 Debtors
+        val otherCustomDebitsForDebtors = (dayBookDebit.tradeExpenses + dayBookDebit.ecExpenses).filter { it.isCustom }
+        for (p in otherCustomDebitsForDebtors) {
             val rule = findPostingRule(p.code, p.nameEn, p.nameTa, postingRules)
             if (rule != null && (rule.affectsSchedule5Debtors || rule.allEffects().contains(BalanceEffect.INCREASES_DEBTOR))) {
                 val code = p.code.ifBlank { p.nameEn }
@@ -658,8 +731,8 @@ class CalculationEngine {
             }
         }
 
-        val otherCustomCreditHeads = dayBookCredit.otherDirectIncomes.filter { it.isCustom }
-        for (r in otherCustomCreditHeads) {
+        val otherCustomCreditsForDebtors = dayBookCredit.otherDirectIncomes.filter { it.isCustom }
+        for (r in otherCustomCreditsForDebtors) {
             val rule = findPostingRule(r.code, r.nameEn, r.nameTa, postingRules)
             if (rule != null && (rule.affectsSchedule5Debtors || rule.allEffects().contains(BalanceEffect.REDUCES_DEBTOR))) {
                 val code = r.code.ifBlank { r.nameEn }
@@ -696,24 +769,116 @@ class CalculationEngine {
         )
 
         // --- 7. Sundry Creditors Roll-Forward Schedule (Schedule 6) ---
+        // Per User Rules: All current year deductions must come in Sundry Creditors - As Payable section.
+        // Except the Current due amounts Deductions to be in pending section.
+        // Paid in current year = Total - Due for next year.
         val creditorRows = mutableListOf<LedgerRollForwardRow>()
         var totCredOpen = BigDecimal.ZERO
         var totCredAdd = BigDecimal.ZERO
         var totCredDed = BigDecimal.ZERO
         var totCredClose = BigDecimal.ZERO
 
-        // 1. Process all creditorOpeningHeads
+        val processedCreditorKeys = mutableSetOf<String>()
+
+        // Step 1: Collect all distinct deduction heads from Union Account (Section C, Section B, Section D)
+        val allUnionDedHeads = linkedMapOf<String, UnionDeductionItem>()
+        for (ded in unionData.currDeductions) {
+            val key = normalizeHeadKey(ded.nameEn, ded.nameTa)
+            if (!allUnionDedHeads.containsKey(key)) allUnionDedHeads[key] = ded
+        }
+        for (ded in unionData.prevDeductions) {
+            val key = normalizeHeadKey(ded.nameEn, ded.nameTa)
+            if (!allUnionDedHeads.containsKey(key)) allUnionDedHeads[key] = ded
+        }
+        for (ded in unionData.closingDeductions) {
+            val key = normalizeHeadKey(ded.nameEn, ded.nameTa)
+            if (!allUnionDedHeads.containsKey(key)) allUnionDedHeads[key] = ded
+        }
+
+        // For each deduction head in Union Account:
+        for ((key, repItem) in allUnionDedHeads) {
+            // 1. Opening Balance: from Section B prevDeductions, or creditorOpeningHeads, else ZERO
+            var openAmt = BigDecimal.ZERO
+            for (p in unionData.prevDeductions) {
+                if (normalizeHeadKey(p.nameEn, p.nameTa) == key) {
+                    openAmt = openAmt.add(p.amountBD())
+                }
+            }
+            if (openAmt.compareTo(BigDecimal.ZERO) == 0) {
+                for (oh in creditorOpeningHeads) {
+                    if (normalizeHeadKey(oh.nameEn, oh.nameTa) == key) {
+                        openAmt = openAmt.add(oh.amountBD())
+                    }
+                }
+            }
+
+            // 2. Received in current year: from Section C currDeductions
+            var currAmt = BigDecimal.ZERO
+            for (c in unionData.currDeductions) {
+                if (normalizeHeadKey(c.nameEn, c.nameTa) == key) {
+                    currAmt = currAmt.add(c.amountBD())
+                }
+            }
+            // Also include any credit from Day Book creditor receipts for this head
+            for (r in dayBookCredit.creditorReceipts) {
+                if (normalizeHeadKey(r.nameEn, r.nameTa) == key) {
+                    currAmt = currAmt.add(r.amountBD())
+                }
+            }
+
+            // 4. Due for next year: from Section D closingDeductions
+            // "Except the Current due amounts Deductions to be in pending section. The due only is the pending."
+            var dueAmt = BigDecimal.ZERO
+            for (cl in unionData.closingDeductions) {
+                if (normalizeHeadKey(cl.nameEn, cl.nameTa) == key || cl.id == repItem.id) {
+                    dueAmt = dueAmt.add(cl.amountBD())
+                }
+            }
+
+            // 3. Total = openAmt + currAmt
+            // If currAmt and openAmt are 0 and only closing due is present, additions = dueAmt
+            val finalAddAmt = if (currAmt.compareTo(BigDecimal.ZERO) > 0 || openAmt.compareTo(BigDecimal.ZERO) > 0) currAmt else dueAmt
+            val totalAmt = openAmt.add(finalAddAmt).setScale(2, RoundingMode.HALF_UP)
+
+            // 5. Paid in current year = Total - Due
+            val paidAmt = if (totalAmt >= dueAmt) totalAmt.subtract(dueAmt).setScale(2, RoundingMode.HALF_UP) else BigDecimal.ZERO
+
+            creditorRows.add(
+                LedgerRollForwardRow(
+                    headId = "UNION_DED_${repItem.id}",
+                    nameEn = repItem.nameEn,
+                    nameTa = repItem.nameTa,
+                    openingBalance = MoneyUtils.format(openAmt),
+                    additions = MoneyUtils.format(finalAddAmt),
+                    deductions = MoneyUtils.format(paidAmt),
+                    closingBalance = MoneyUtils.format(dueAmt),
+                    isDebtor = false
+                )
+            )
+
+            totCredOpen = totCredOpen.add(openAmt)
+            totCredAdd = totCredAdd.add(finalAddAmt)
+            totCredDed = totCredDed.add(paidAmt)
+            totCredClose = totCredClose.add(dueAmt)
+            processedCreditorKeys.add(key)
+            processedCreditorKeys.add(repItem.id)
+        }
+
+        // Step 2: Add non-Union creditor heads from creditorOpeningHeads
         for (openHead in creditorOpeningHeads) {
+            val key = normalizeHeadKey(openHead.nameEn, openHead.nameTa)
+            if (processedCreditorKeys.contains(key)) continue
+
             val openAmt = openHead.amountBD()
             var addAmt = BigDecimal.ZERO
             for (r in dayBookCredit.creditorReceipts) {
-                if (r.code == openHead.code || r.nameEn.equals(openHead.nameEn, ignoreCase = true)) {
+                if (normalizeHeadKey(r.nameEn, r.nameTa) == key || r.code == openHead.code) {
                     addAmt = addAmt.add(r.amountBD())
                 }
             }
             var payAmt = BigDecimal.ZERO
             for (p in dayBookDebit.creditorPayments) {
-                if (p.code == openHead.code || p.nameEn.equals(openHead.nameEn, ignoreCase = true)) {
+                if (normalizeHeadKey(p.nameEn, p.nameTa) == key || p.code == openHead.code) {
                     payAmt = payAmt.add(p.amountBD())
                 }
             }
@@ -741,24 +906,27 @@ class CalculationEngine {
             totCredAdd = totCredAdd.add(addAmt)
             totCredDed = totCredDed.add(payAmt)
             totCredClose = totCredClose.add(closeAmt)
+            processedCreditorKeys.add(key)
         }
 
-        // 2. Add custom / newly added creditor heads from Day Book Credit or Debit
+        // Step 3: Add custom creditor receipts from dayBookCredit not covered above
         val addedCreditorCustomCodes = mutableSetOf<String>()
         val customCreditorReceipts = dayBookCredit.creditorReceipts.filter { r ->
-            r.isCustom && creditorOpeningHeads.none { it.code == r.code || it.nameEn.equals(r.nameEn, ignoreCase = true) }
+            r.isCustom && !processedCreditorKeys.contains(normalizeHeadKey(r.nameEn, r.nameTa))
         }
         val customCreditorPayments = dayBookDebit.creditorPayments.filter { p ->
-            p.isCustom && creditorOpeningHeads.none { it.code == p.code || it.nameEn.equals(p.nameEn, ignoreCase = true) }
+            p.isCustom && !processedCreditorKeys.contains(normalizeHeadKey(p.nameEn, p.nameTa))
         }
 
         for (r in customCreditorReceipts) {
+            val key = normalizeHeadKey(r.nameEn, r.nameTa)
+            if (processedCreditorKeys.contains(key)) continue
             val code = r.code.ifBlank { r.nameEn }
             addedCreditorCustomCodes.add(code)
             val addAmt = r.amountBD()
             var payAmt = BigDecimal.ZERO
             for (p in customCreditorPayments) {
-                if (p.code == code || p.nameEn.equals(r.nameEn, ignoreCase = true)) {
+                if (p.code == code || normalizeHeadKey(p.nameEn, p.nameTa) == key) {
                     payAmt = payAmt.add(p.amountBD())
                 }
             }
@@ -778,6 +946,7 @@ class CalculationEngine {
             totCredAdd = totCredAdd.add(addAmt)
             totCredDed = totCredDed.add(payAmt)
             totCredClose = totCredClose.add(closeAmt)
+            processedCreditorKeys.add(key)
         }
 
         for (p in customCreditorPayments) {
@@ -803,6 +972,8 @@ class CalculationEngine {
         }
 
         // 3. Any custom heads from other Day Book sections whose PostingRule affects Schedule 6 Creditors
+        val otherCustomCreditHeads = dayBookCredit.otherDirectIncomes.filter { it.isCustom }
+        val otherCustomDebitHeads = (dayBookDebit.tradeExpenses + dayBookDebit.ecExpenses).filter { it.isCustom }
         for (r in otherCustomCreditHeads) {
             val rule = findPostingRule(r.code, r.nameEn, r.nameTa, postingRules)
             if (rule != null && (rule.affectsSchedule6Creditors || rule.allEffects().contains(BalanceEffect.INCREASES_CREDITOR))) {
@@ -1178,6 +1349,28 @@ class CalculationEngine {
 
     private fun findPrevAmount(lines: List<PreviousYearLine>, key: String): String {
         return lines.find { it.lineKey == key }?.amount ?: "0.00"
+    }
+
+    private fun normalizeHeadKey(nameEn: String, nameTa: String = ""): String {
+        val lower = (nameEn + " " + nameTa).trim().lowercase()
+        return when {
+            lower.contains("tds") || lower.contains("வரி") -> "tds"
+            lower.contains("cattle") || lower.contains("feed") || lower.contains("தீவனம்") -> "cattle_feed"
+            lower.contains("product") || lower.contains("பொருட்கள்") || lower.contains("பொருள்") -> "by_products"
+            lower.contains("incentive") || lower.contains("ஊக்க") -> "mpcs_incentive"
+            lower.contains("mineral") || lower.contains("தாது") -> "mineral_mixture"
+            lower.contains("semen") || lower.contains("seman") || lower.contains("fss") || lower.contains("விந்து") -> "semen"
+            (lower.contains("anna") || lower.contains("அண்ணா")) && (lower.contains("insurance") || lower.contains("காப்பீடு")) -> "anna_insurance"
+            lower.contains("anna") || lower.contains("அண்ணா") -> "anna_fund"
+            lower.contains("vetfen") || lower.contains("medicine") || lower.contains("மருந்து") -> "vetfen_medicine"
+            lower.contains("nlm") -> "nlm_insurance"
+            lower.contains("insurance") || lower.contains("காப்பீடு") -> "insurance"
+            lower.contains("flag") || lower.contains("கொடி") -> "flag_day"
+            lower.contains("gratia") || lower.contains("கருணை") -> "ex_gratia"
+            lower.contains("kalaignar") || lower.contains("கலைஞர்") -> "kalaignar_fund"
+            lower.contains("advance") || lower.contains("முன்பணம்") -> "advance"
+            else -> nameEn.trim().lowercase()
+        }
     }
 
     fun findPostingRule(

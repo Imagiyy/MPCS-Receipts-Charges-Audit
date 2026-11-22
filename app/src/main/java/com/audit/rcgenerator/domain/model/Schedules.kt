@@ -16,6 +16,8 @@ data class LedgerRollForwardRow(
 ) {
     fun openingBD(): BigDecimal = MoneyUtils.of(openingBalance)
     fun additionsBD(): BigDecimal = MoneyUtils.of(additions)
+    fun totalBD(): BigDecimal = openingBD().add(additionsBD()).setScale(2, java.math.RoundingMode.HALF_UP)
+    fun total(): String = MoneyUtils.format(totalBD())
     fun deductionsBD(): BigDecimal = MoneyUtils.of(deductions)
     fun closingBD(): BigDecimal = MoneyUtils.of(closingBalance)
 
@@ -38,6 +40,8 @@ data class ScheduleReport(
 ) {
     fun totalOpeningBD(): BigDecimal = MoneyUtils.of(totalOpening)
     fun totalAdditionsBD(): BigDecimal = MoneyUtils.of(totalAdditions)
+    fun totalSumBD(): BigDecimal = totalOpeningBD().add(totalAdditionsBD()).setScale(2, java.math.RoundingMode.HALF_UP)
+    fun totalSum(): String = MoneyUtils.format(totalSumBD())
     fun totalDeductionsBD(): BigDecimal = MoneyUtils.of(totalDeductions)
     fun totalClosingBD(): BigDecimal = MoneyUtils.of(totalClosing)
 
