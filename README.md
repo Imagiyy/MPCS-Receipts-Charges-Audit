@@ -73,3 +73,5 @@ Verified on **TPD 728 Vellore MPCS** (`Receipts Turnovers: ₹ 3,69,82,410.00 + 
 ## 📄 License & Contact
 
 **All Rights Reserved © 2026 [Imagiyy](https://github.com/Imagiyy)** (Private source repository; public installers distributed at [rcgenerator-releases](https://github.com/Imagiyy/rcgenerator-releases)).
+
+- **Direct Contact:** [zuwiabrar@gmail.com](mailto:zuwiabrar@gmail.com)
