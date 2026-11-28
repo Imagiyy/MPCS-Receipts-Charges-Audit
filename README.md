@@ -3,7 +3,7 @@
 
 Trilingual/Bilingual **Receipts & Charges (`வரவுகள் / வழங்கல்கள்`)** statutory audit suite for Primary Milk Producers Cooperative Societies (MPCS) across **Android** (Jetpack Compose) and **Desktop** (Kotlin + FlatLaf).
 
-[![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20Windows%20%7C%20JVM-2563eb?style=for-the-badge)](https://github.com/Imagiyy/rcgenerator-releases/releases)
+[![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20Windows%20%7C%20JVM-2563eb?style=for-the-badge)](https://github.com/Imagiyy/MPCS-Receipts-Charges-Desktop-Android/releases)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2%2B%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](build.gradle.kts)
 [![Math](https://img.shields.io/badge/Math-BigDecimal%20(Scale%202)-0f766e?style=for-the-badge)](#mathematical-invariants--benchmark)
 [![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-475569?style=for-the-badge)](#license--contact)
@@ -20,11 +20,11 @@ flowchart LR
 
 ## ⚡ Quickstart & Builds
 
-Download pre-built binaries (`RCGenerator.exe`, `.jar`, `.apk`) from the public release repo [**Imagiyy/rcgenerator-releases**](https://github.com/Imagiyy/rcgenerator-releases/releases), or build locally with **JDK 17+**:
+Download pre-built binaries (`RCGenerator.exe`, `.jar`, `.apk`) from the public release repo [**Imagiyy/MPCS-Receipts-Charges-Desktop-Android**](https://github.com/Imagiyy/MPCS-Receipts-Charges-Desktop-Android/releases), or build locally with **JDK 17+**:
 
 ```bash
-git clone https://github.com/Imagiyy/r-cgenerator.git
-cd r-cgenerator
+git clone https://github.com/Imagiyy/MPCS-Receipts-Charges-Audit.git
+cd MPCS-Receipts-Charges-Audit
 
 ./gradlew test                  # Verify balance invariants & audit rules
 ./gradlew :desktop:run          # Launch local JVM FlatLaf desktop app
@@ -72,6 +72,6 @@ Verified on **TPD 728 Vellore MPCS** (`Receipts Turnovers: ₹ 3,69,82,410.00 + 
 
 ## 📄 License & Contact
 
-**All Rights Reserved © 2026 [Imagiyy](https://github.com/Imagiyy)** (Private source repository; public installers distributed at [rcgenerator-releases](https://github.com/Imagiyy/rcgenerator-releases)).
+**All Rights Reserved © 2026 [Imagiyy](https://github.com/Imagiyy)** (Private source repository; public installers distributed at [rcgenerator-releases](https://github.com/Imagiyy/MPCS-Receipts-Charges-Desktop-Android)).
 
 - **Direct Contact:** [zuwiabrar@gmail.com](mailto:zuwiabrar@gmail.com)
